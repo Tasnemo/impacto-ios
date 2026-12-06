@@ -302,3 +302,22 @@ right.
   - Is the title drawn *under* the script's background layers (render order / layer)?
   - Is the title drawn before the background loads and then covered?
 - Fix it so the title art is visible at full alpha when the menu is interactive.
+
+## Task N (cxb): title art drawn but not visible. Owns the same files as Task J, plus the SGHD render-order code it touches
+Round 12 (build `8f2be030`): the fade now works.
+- **Log:** `TitleArt` alpha steps 0.031 → 0.281 → 0.531 → 0.781 → 1.000 (press start), then
+  `sprites=6 alpha=1.000 mainMenu=true`, with sheet 30 and surface 4.
+- **Screenshots** (press start and title menu): the full screen still shows the script's
+  first-scene background. The only title element is a small box (~100×100 px at 1080p) near the
+  top-right corner, around x 1740–1840, y 70–180.
+- **Find the cause.** Candidates:
+  - (a) Render order: script background layers are drawn after/over the title menu. Check
+    where `UI::TitleMenuPtr->Render()` sits relative to `Background2D` layers in the SGHD
+    render path / `Renderer` layer loop.
+  - (b) The sheet `Title` (system.mpk entry 30) is loaded at the wrong size, so the 1920×1080
+    crop samples only a corner; or its sheet `DesignWidth`/`DesignHeight` in
+    `profiles/sghd/sprites.lua` is wrong.
+  - (c) Surface 4 is a different texture than TITLE_CHIP.DDS.
+- **Log once:** the sheet design size, the texture's real pixel size, and the frame's draw order
+  index of the title vs the backgrounds (numbers only).
+- Fix it so the full 1920×1080 title art covers the screen at press start and in the menu.
