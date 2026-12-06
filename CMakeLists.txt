@@ -25,14 +25,17 @@ string(REGEX REPLACE "\\.$" "" APP_VERSION "${APP_VERSION}")
 
 project("impacto" VERSION ${APP_VERSION})
 
-add_executable(impacto_bc3_benchmark
-    tools/bc3_decode_benchmark.cpp
-    src/texture/bcdecode.cpp
-)
-target_include_directories(impacto_bc3_benchmark PRIVATE src)
-set_property(TARGET impacto_bc3_benchmark PROPERTY CXX_STANDARD 20)
-set_property(TARGET impacto_bc3_benchmark PROPERTY CXX_SCAN_FOR_MODULES OFF)
-set_property(TARGET impacto_bc3_benchmark PROPERTY COMPILE_WARNING_AS_ERROR ON)
+# Host-only BC3 decode benchmark (Thread 09); opt-in so app/cross builds are unaffected.
+option(IMPACTO_BUILD_BC3_BENCHMARK "Build the asset-free BC3 decode benchmark" OFF)
+if(IMPACTO_BUILD_BC3_BENCHMARK)
+    add_executable(impacto_bc3_benchmark
+        tools/bc3_decode_benchmark.cpp
+        src/texture/bcdecode.cpp
+    )
+    target_include_directories(impacto_bc3_benchmark PRIVATE src)
+    set_property(TARGET impacto_bc3_benchmark PROPERTY CXX_STANDARD 20)
+    set_property(TARGET impacto_bc3_benchmark PROPERTY CXX_SCAN_FOR_MODULES OFF)
+endif()
 SET(APP_VERSION_SHORT)
 
 include(FetchContent)

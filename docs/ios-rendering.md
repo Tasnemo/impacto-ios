@@ -15,6 +15,7 @@ decoder (`src/texture/bcdecode.cpp`) with generated blocks and has a
 byte-for-byte self-test:
 
 ```sh
+cmake -B <build-dir> -DIMPACTO_BUILD_BC3_BENCHMARK=ON   # opt-in, host builds only
 cmake --build <build-dir> --target impacto_bc3_benchmark
 ./impacto_bc3_benchmark --self-test
 ./impacto_bc3_benchmark

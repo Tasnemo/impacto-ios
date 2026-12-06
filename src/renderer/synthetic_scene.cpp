@@ -11,6 +11,11 @@
 
 namespace Impacto {
 
+static const char* GlString(GLenum name) {
+  const auto* value = glGetString(name);
+  return value ? reinterpret_cast<const char*>(value) : "unknown";
+}
+
 void RenderSyntheticSceneFrame() {
   static bool initialized = false;
   static uint64_t frameCount = 0;
@@ -33,14 +38,10 @@ void RenderSyntheticSceneFrame() {
     textureSprite = Sprite(sheet, 0.0f, 0.0f, 4.0f, 4.0f);
     initialized = true;
 
-    auto glString = [](GLenum name) -> const char* {
-      const auto* value = glGetString(name);
-      return value ? reinterpret_cast<const char*>(value) : "unknown";
-    };
     ImpLog(LogLevel::Info, LogChannel::Render,
            "IOS_SYNTHETIC_SCENE_GL vendor={} renderer={} version={} glsl={}\n",
-           glString(GL_VENDOR), glString(GL_RENDERER), glString(GL_VERSION),
-           glString(GL_SHADING_LANGUAGE_VERSION));
+           GlString(GL_VENDOR), GlString(GL_RENDERER), GlString(GL_VERSION),
+           GlString(GL_SHADING_LANGUAGE_VERSION));
   }
 
   ++frameCount;
@@ -59,11 +60,8 @@ void RenderSyntheticSceneFrame() {
     ImpLog(LogLevel::Info, LogChannel::Render,
            "IOS_SYNTHETIC_SCENE_SUCCESS vendor={} renderer={} version={} "
            "glsl={} frame_count={}\n",
-           reinterpret_cast<const char*>(glGetString(GL_VENDOR)),
-           reinterpret_cast<const char*>(glGetString(GL_RENDERER)),
-           reinterpret_cast<const char*>(glGetString(GL_VERSION)),
-           reinterpret_cast<const char*>(glGetString(GL_SHADING_LANGUAGE_VERSION)),
-           frameCount);
+           GlString(GL_VENDOR), GlString(GL_RENDERER), GlString(GL_VERSION),
+           GlString(GL_SHADING_LANGUAGE_VERSION), frameCount);
   }
 }
 
