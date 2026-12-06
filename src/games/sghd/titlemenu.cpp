@@ -1,6 +1,7 @@
 #include "titlemenu.h"
 
 #include "../../inputsystem.h"
+#include "../../log.h"
 #include "../../mem.h"
 #include "../../profile/games/sghd/titlemenu.h"
 #include "../../profile/scriptvars.h"
@@ -27,6 +28,7 @@ void TitleMenu::Show() {
 
 void TitleMenu::Hide() {
   if (State == Shown) State = Hidden;
+  ArtworkLogged = false;
 }
 
 void TitleMenu::Update(float dt) {
@@ -101,8 +103,9 @@ std::optional<int> TitleMenu::ReadInput(bool mainMenuMode) {
 }
 
 // The original Steam title is assembled from TITLE_CHIP.DDS and a Bink 2
-// animated movie. The owner's reference screenshots confirm the atlas
-// backdrop and menu chip locations; the movie is not yet supported.
+// animated movie. The movie is not yet supported, but the static atlas art is
+// available as system.mpk entry 30 and must be drawn by this menu. The script's
+// LoadBackground call targets the album bank and is not the title backdrop.
 static void DrawFallbackText(const char* text, glm::vec2 center,
                              float fontSize, uint32_t color) {
   auto const fontIt = Profile::Fonts.find("Default");
@@ -119,17 +122,34 @@ void TitleMenu::Render() {
 
   float const w = Profile::Game::DesignWidth;
   float const h = Profile::Game::DesignHeight;
+  float const alpha = glm::clamp(ScrWork[SW_TITLEDISPCT] / 32.0f, 0.0f, 1.0f);
+  size_t spritesDrawn = 0;
 
   // TITLE_CHIP.DDS region 0,0,1920,1080 is the real Steam backdrop:
   // grid, logo, ornamental gears and copyright are already embedded.
   if (PreviewBackgroundSprite) {
-    Renderer->DrawSprite(*PreviewBackgroundSprite, RectF(0, 0, w, h));
+    Renderer->DrawSprite(*PreviewBackgroundSprite, RectF(0, 0, w, h),
+                         glm::vec4(1.0f, 1.0f, 1.0f, alpha));
+    spritesDrawn++;
   } else {
     // Visible only when the Steam texture isn't present.
     Renderer->DrawQuad(RectF(0, 0, w, h),
-                       glm::vec4(0.025f, 0.04f, 0.075f, 1.0f));
+                       glm::vec4(0.025f, 0.04f, 0.075f, alpha));
     DrawFallbackText("STEINS;GATE", {w * 0.5f, h * 0.3f},
                      82.0f, 0xF5F5EF);
+  }
+
+  if (!ArtworkLogged) {
+    int const sheetId = PreviewBackgroundSprite
+                            ? static_cast<int>(PreviewBackgroundSprite->Sheet.Path.Id)
+                            : -1;
+    int const surfaceId = PreviewBackgroundSprite
+                              ? static_cast<int>(PreviewBackgroundSprite->Sheet.Texture)
+                              : -1;
+    ImpLog(LogLevel::Debug, LogChannel::Render,
+           "TitleArt sheet={} sprites={} background={} surface={} alpha={:.3f}\n",
+           sheetId, spritesDrawn, sheetId, surfaceId, alpha);
+    ArtworkLogged = true;
   }
 
   if (!InMainMenu) {
@@ -164,7 +184,9 @@ void TitleMenu::Render() {
       // Keep hitboxes at their measured positions; offset only the art so
       // its left edge follows the orange stripe, like the Steam version.
       Renderer->DrawSprite(
-          *sprite, bounds.GetPos() + glm::vec2(20.0f, 0.0f));
+          *sprite, bounds.GetPos() + glm::vec2(20.0f, 0.0f),
+          glm::vec4(1.0f, 1.0f, 1.0f, alpha));
+      spritesDrawn++;
     } else if (i < labels.size()) {
       // No duplicate text when the native Steam chips are available.
       DrawFallbackText(labels[i],
@@ -174,13 +196,14 @@ void TitleMenu::Render() {
 
     if (selected && CursorSprite)
       Renderer->DrawSprite(*CursorSprite,
-                           bounds.GetPos() + CursorOffset);
+                           bounds.GetPos() + CursorOffset,
+                           glm::vec4(1.0f, 1.0f, 1.0f, alpha));
   }
 
   // Reference Steam menu shows a compact key legend at lower left.
   // (Its original tiny controller icons are not yet mapped.)
   DrawFallbackText("SELECT    ENTER    BACK",
-                   {w * 0.165f, h - 67.0f}, 20.0f, 0xFFFFFF);
+                    {w * 0.165f, h - 67.0f}, 20.0f, 0xFFFFFF);
 }
 
 }  // namespace SGHD

@@ -18,33 +18,25 @@ class SghdTitleVisualPreview(unittest.TestCase):
     def test_steam_title_sheet_is_used_without_bundling_pixels(self):
         text = TITLE.read_text(encoding="utf-8")
         self.assertIn('Sheet = "Title"', text)
-        self.assertIn('PreviewBackgroundSprite = "SghdPreviewTitleBg"', text)
+        self.assertIn('PreviewBackgroundSprite = "SghdTitleBackground"', text)
         self.assertIn('ItemSprites = {', text)
         self.assertIn('ItemSelectedSprites = {', text)
         self.assertEqual(
-            set(re.findall(r'"SghdTitleCandidate([1-5])Normal"', text)),
-            set("12345"),
-        )
-        self.assertEqual(
-            set(re.findall(r'"SghdTitleCandidate([1-5])Selected"', text)),
-            set("12345"),
+            set(re.findall(r'"SghdTitleMenu(\w+)"', text)),
+            set(("Start", "Load", "Extra", "Config", "Help")),
         )
 
-    def test_candidate_pairs_fit_the_declared_title_sheet(self):
+    def test_menu_regions_fit_the_declared_title_sheet(self):
         text = TITLE.read_text(encoding="utf-8")
-        rows = re.findall(
-            r"\{\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\s*\}",
-            text,
-        )
+        regions = text.split("local menuRegions = {", 1)[1].split("};", 1)[0]
+        rows = re.findall(r"\{\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\s*\}", regions)
         self.assertEqual(len(rows), 5)
         for raw in rows:
-            left, top, right, selected_top, width, height = map(int, raw)
+            left, top, width, height = map(int, raw)
             self.assertGreater(width, 0)
             self.assertGreater(height, 0)
             self.assertLessEqual(left + width, 3072)
-            self.assertLessEqual(right + width, 3072)
             self.assertLessEqual(top + height, 1536)
-            self.assertLessEqual(selected_top + height, 1536)
 
     def test_title_overlay_drawn_independently_of_script_draw_order(self):
         game = GAME.read_text(encoding="utf-8")

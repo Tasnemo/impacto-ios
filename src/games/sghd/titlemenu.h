@@ -40,6 +40,7 @@ class TitleMenu : public Menu {
   };
   int PollFramesLeft = 0;
   bool InMainMenu = false;
+  bool ArtworkLogged = false;
   std::optional<Decision> Pending;
 
   std::optional<int> ReadInput(bool mainMenuMode);
