@@ -12,6 +12,7 @@
 #include "../../vm/interface/input.h"
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 
 namespace Impacto {
@@ -28,7 +29,7 @@ void TitleMenu::Show() {
 
 void TitleMenu::Hide() {
   if (State == Shown) State = Hidden;
-  ArtworkLogged = false;
+  LoggedArtworkAlpha = -1.0f;
 }
 
 void TitleMenu::Update(float dt) {
@@ -122,7 +123,14 @@ void TitleMenu::Render() {
 
   float const w = Profile::Game::DesignWidth;
   float const h = Profile::Game::DesignHeight;
-  float const alpha = glm::clamp(ScrWork[SW_TITLEDISPCT] / 32.0f, 0.0f, 1.0f);
+  // W2119 is the script's press-start fade counter. The Steam script resets
+  // it while transitioning to the main menu and then marks the menu ready
+  // with SW_TITLEMODE == MainMenuMode. At that point the title must remain
+  // opaque; otherwise the first story background shows through the menu.
+  float const alpha = InMainMenu
+                          ? 1.0f
+                          : glm::clamp(ScrWork[SW_TITLEDISPCT] / 32.0f,
+                                       0.0f, 1.0f);
   size_t spritesDrawn = 0;
 
   // TITLE_CHIP.DDS region 0,0,1920,1080 is the real Steam backdrop:
@@ -139,10 +147,11 @@ void TitleMenu::Render() {
                      82.0f, 0xF5F5EF);
   }
 
-  // Logged once per show, after everything is drawn, so `sprites` counts
-  // the menu chips too.
+  // Log after everything is drawn, so `sprites` counts the menu chips too.
+  // Alpha is logged on every change to expose a stalled or mis-scaled fade.
   auto const logArtwork = [&]() {
-    if (ArtworkLogged) return;
+    if (std::abs(LoggedArtworkAlpha - alpha) < 0.0001f) return;
+    LoggedArtworkAlpha = alpha;
     int const sheetId = PreviewBackgroundSprite
                             ? static_cast<int>(PreviewBackgroundSprite->Sheet.Path.Id)
                             : -1;
@@ -153,7 +162,6 @@ void TitleMenu::Render() {
            "TitleArt sheet={} sprites={} background={} surface={} alpha={:.3f} "
            "mainMenu={}\n",
            sheetId, spritesDrawn, sheetId, surfaceId, alpha, InMainMenu);
-    ArtworkLogged = true;
   };
 
   if (!InMainMenu) {

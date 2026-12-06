@@ -24,8 +24,14 @@ class SghdTitleArt(unittest.TestCase):
         text = RENDERER.read_text(encoding="utf-8")
         self.assertIn("SW_TITLEDISPCT", text)
         self.assertIn("TitleArt sheet={} sprites={} background={} surface={} alpha={:.3f}", text)
-        self.assertIn("ArtworkLogged", text)
+        self.assertIn("LoggedArtworkAlpha", text)
         self.assertIn("system.mpk entry 30", text)
+
+    def test_interactive_menu_forces_opaque_art_and_tracks_fade(self):
+        text = RENDERER.read_text(encoding="utf-8")
+        self.assertIn("float const alpha = InMainMenu", text)
+        self.assertIn("? 1.0f", text)
+        self.assertIn("std::abs(LoggedArtworkAlpha - alpha)", text)
 
 
 if __name__ == "__main__":
