@@ -7,7 +7,7 @@ name: Desktop Windows
 
 on:
   push:
-    branches: [phase-03-sghd-implementation, thread-09-ios-rendering]
+    branches: [phase-03-sghd-implementation, thread-09-ios-rendering, thread-07d-real-data]
   pull_request:
     branches: [phase-03-sghd-implementation]
   workflow_dispatch:
