@@ -24,6 +24,15 @@ string(STRIP "${APP_VERSION}" APP_VERSION)
 string(REGEX REPLACE "\\.$" "" APP_VERSION "${APP_VERSION}")
 
 project("impacto" VERSION ${APP_VERSION})
+
+add_executable(impacto_bc3_benchmark
+    tools/bc3_decode_benchmark.cpp
+    src/texture/bcdecode.cpp
+)
+target_include_directories(impacto_bc3_benchmark PRIVATE src)
+set_property(TARGET impacto_bc3_benchmark PROPERTY CXX_STANDARD 20)
+set_property(TARGET impacto_bc3_benchmark PROPERTY CXX_SCAN_FOR_MODULES OFF)
+set_property(TARGET impacto_bc3_benchmark PROPERTY COMPILE_WARNING_AS_ERROR ON)
 SET(APP_VERSION_SHORT)
 
 include(FetchContent)

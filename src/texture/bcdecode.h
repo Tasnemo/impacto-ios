@@ -1,7 +1,6 @@
 ﻿#pragma once
 
-#include "../io/io.h"
-#include "texture.h"
+#include <cstdint>
 
 typedef enum {
   BcnDecoderFormatRGBA = 1,
