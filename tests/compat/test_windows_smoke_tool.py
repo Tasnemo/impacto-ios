@@ -1,0 +1,39 @@
+import pathlib
+import re
+import unittest
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "tools" / "sghd_windows_smoke.ps1"
+
+
+class WindowsSmokeToolTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.text = SCRIPT.read_text(encoding="utf-8")
+
+    def test_background_input_targets_window_with_return_scan_code(self):
+        self.assertIn("PostMessage", self.text)
+        self.assertIn("WM_KEYDOWN", self.text)
+        self.assertIn("WM_KEYUP", self.text)
+        self.assertRegex(self.text, r"scanCode\s*=.*0x001C0001")
+        self.assertIn("UseFocusInput", self.text)
+
+    def test_capture_is_dpi_aware_print_window(self):
+        self.assertIn("SetProcessDPIAware", self.text)
+        self.assertIn("PrintWindow", self.text)
+        self.assertRegex(self.text, r"PrintWindow\(\$window,\s*\$hdc,\s*2\)")
+
+    def test_waits_for_readiness_and_reports_timing(self):
+        self.assertIn("STUB instruction TitleMenu\\(type: 1\\)", self.text)
+        self.assertIn("title_ready_seconds", self.text)
+        self.assertIn("AdvanceSteps", self.text)
+        self.assertIn("AdvanceIntervalSeconds", self.text)
+
+    def test_no_machine_specific_game_path_is_embedded(self):
+        self.assertNotRegex(self.text, r"[A-Za-z]:\\Users\\|Program Files|SteamLibrary")
+        self.assertIn("EngineDir", self.text)
+
+
+if __name__ == "__main__":
+    unittest.main()
