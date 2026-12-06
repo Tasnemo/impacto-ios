@@ -110,3 +110,25 @@ Find why no line break happens when the next word would pass `MaxLineWidth`, and
 
 Fix it, and test with synthetic glyph sequences. Keep the Debug snapshot, and add the line count
 to it. No game data or text.
+
+## Task F (cxb): record round 7 in the docs. Owns `docs/**` only
+Facts and numbers only: no game text, screenshots, logs or machine details.
+- `docs/threads/07c-title-menu.md`: add a "Round 7 (real Steam data)" section.
+  - **Root cause of the invisible text:** SGHD inherited the common `SW_MESWIN0TYPE = 4422`. In
+    the Steam scripts W4420..W4427 is a colour/alpha/priority block (W4420 = 0 or 0xFFFFFF,
+    W4421 = 0..256, W4422 = 100/34/14, W4427 = W4422 + 20). The engine read 34 (0x22) as window
+    flags, and bit 5 (DontDrawText) hid all text.
+  - **Fix:** `profiles/sghd/scriptvars.lua` sets `SW_MESWIN0TYPE = 3172`, paired with
+    `SW_MESMODE0 = 3173`; no Steam script references W31xx.
+  - **Verified on real data:** text draws, `winType=0x0000`.
+  - **Open:** lines don't wrap (a 67-glyph message is 1764 px against `maxWidth` 1527); that's
+    Task E.
+  - **Smoke tool:** captures were empty transparent PNGs until the HDC was released before saving.
+- **Inherited-variable audit** (`docs/compatibility-matrix.md` or `docs/project-state.md`): Steam
+  script usage of every engine-read common variable SGHD inherits was checked. Only 4422
+  conflicted. One oddity: `W5120 = W5110 + 20` (the priority pattern), while the engine names
+  W5110 `SW_MDL1ROTOY`. It's 3D-model only, so it's not changed.
+- `docs/handoff.md`: real-data rounds no longer need the owner to download anything. Claude
+  fetches CI artifacts headlessly with a read-only token held in a user environment variable.
+  Don't name the variable's value or anything secret.
+- `docs/thread-index.md` / `docs/roadmap.md`: row 07d becomes Partial: text visible, wrap open.
