@@ -395,6 +395,15 @@ static void ReportStallHeartbeat(float dt) {
       DialoguePages.empty() ? 0 : static_cast<int>(DialoguePages[0].ParallelStartGlyphCount),
       voice ? static_cast<int>(voice->GetState()) : -1,
       stream && stream->DecodeError ? 1 : 0);
+  // DialoguePage::Update stops (no typewriter, no fade, no AutoWaitTime
+  // countdown) while either of these is set, which keeps MesMain blocked.
+  heartbeat += fmt::format(
+      " uiHidden={:d} gameState={:d} autoWaitTime={:.3f} mesSkip={:d} "
+      "mesAllSkip={:d} sysMenuDisable={:d}",
+      GetFlag(SF_UIHIDDEN) ? 1 : 0, ScrWork[SW_GAMESTATE],
+      DialoguePages.empty() ? 0.0f : DialoguePages[0].AutoWaitTime,
+      GetFlag(SF_MESSKIP) ? 1 : 0, GetFlag(SF_MESALLSKIP) ? 1 : 0,
+      GetFlag(SF_SYSMENUDISABLE) ? 1 : 0);
   ImpLog(LogLevel::Debug, LogChannel::VM, "{}\n", heartbeat);
 }
 

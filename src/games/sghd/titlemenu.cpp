@@ -38,10 +38,12 @@ void TitleMenu::Update(float dt) {
   } else {
     Hide();
   }
-  if (PollFramesLeft <= 0) return;
-  PollFramesLeft--;
+  // Tracked every frame (not only while polling) so Render never uses a
+  // stale mode for the title-art alpha.
   bool const mainMenu = ScrWork[SW_TITLEMODE] == MainMenuMode;
   InMainMenu = mainMenu;
+  if (PollFramesLeft <= 0) return;
+  PollFramesLeft--;
   if (Pending) return;
   if (std::optional<int> choice = ReadInput(mainMenu))
     Pending = Decision{mainMenu, *choice};
@@ -148,9 +150,12 @@ void TitleMenu::Render() {
   }
 
   // Log after everything is drawn, so `sprites` counts the menu chips too.
-  // Alpha is logged on every change to expose a stalled or mis-scaled fade.
+  // Alpha is logged in quarter steps (plus 0 and 1) to expose a stalled or
+  // mis-scaled fade without one line per fade frame.
   auto const logArtwork = [&]() {
-    if (std::abs(LoggedArtworkAlpha - alpha) < 0.0001f) return;
+    bool const endpoint = alpha <= 0.0f || alpha >= 1.0f;
+    if (std::abs(LoggedArtworkAlpha - alpha) < (endpoint ? 0.0001f : 0.25f))
+      return;
     LoggedArtworkAlpha = alpha;
     int const sheetId = PreviewBackgroundSprite
                             ? static_cast<int>(PreviewBackgroundSprite->Sheet.Path.Id)
