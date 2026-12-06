@@ -317,6 +317,7 @@ bool TextureLoadDDS(Stream* stream, Texture* outTexture) {
     texFmt = TexFmt_U8;
   }
 
+  outTexture->SourceFourCC = state.dds.fmt.fourCC;
   outTexture->Init(texFmt, state.dds.width, state.dds.height);
   return internal_readimg(stream, outTexture->Buffer.data(), state.dds.width,
                           state.dds.height, state.dds.depth, state);

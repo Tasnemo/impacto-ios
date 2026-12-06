@@ -12,7 +12,6 @@
 #include "../../vm/interface/input.h"
 
 #include <array>
-#include <cmath>
 #include <cstdint>
 
 namespace Impacto {
@@ -29,7 +28,6 @@ void TitleMenu::Show() {
 
 void TitleMenu::Hide() {
   if (State == Shown) State = Hidden;
-  LoggedArtworkAlpha = -1.0f;
 }
 
 void TitleMenu::Update(float dt) {
@@ -133,48 +131,22 @@ void TitleMenu::Render() {
                           ? 1.0f
                           : glm::clamp(ScrWork[SW_TITLEDISPCT] / 32.0f,
                                        0.0f, 1.0f);
-  size_t spritesDrawn = 0;
-
   // TITLE_CHIP.DDS region 0,0,1920,1080 is the real Steam backdrop:
   // grid, logo, ornamental gears and copyright are already embedded.
   if (PreviewBackgroundSprite) {
     Renderer->DrawSprite(*PreviewBackgroundSprite, RectF(0, 0, w, h),
                          glm::vec4(1.0f, 1.0f, 1.0f, alpha));
-    spritesDrawn++;
   } else {
     // Visible only when the Steam texture isn't present.
-    Renderer->DrawQuad(RectF(0, 0, w, h),
-                       glm::vec4(0.025f, 0.04f, 0.075f, alpha));
     DrawFallbackText("STEINS;GATE", {w * 0.5f, h * 0.3f},
                      82.0f, 0xF5F5EF);
   }
-
-  // Log after everything is drawn, so `sprites` counts the menu chips too.
-  // Alpha is logged in quarter steps (plus 0 and 1) to expose a stalled or
-  // mis-scaled fade without one line per fade frame.
-  auto const logArtwork = [&]() {
-    bool const endpoint = alpha <= 0.0f || alpha >= 1.0f;
-    if (std::abs(LoggedArtworkAlpha - alpha) < (endpoint ? 0.0001f : 0.25f))
-      return;
-    LoggedArtworkAlpha = alpha;
-    int const sheetId = PreviewBackgroundSprite
-                            ? static_cast<int>(PreviewBackgroundSprite->Sheet.Path.Id)
-                            : -1;
-    int const surfaceId = PreviewBackgroundSprite
-                              ? static_cast<int>(PreviewBackgroundSprite->Sheet.Texture)
-                              : -1;
-    ImpLog(LogLevel::Debug, LogChannel::Render,
-           "TitleArt sheet={} sprites={} background={} surface={} alpha={:.3f} "
-           "mainMenu={}\n",
-           sheetId, spritesDrawn, sheetId, surfaceId, alpha, InMainMenu);
-  };
 
   if (!InMainMenu) {
     // Reference Steam screenshot: a small, muted prompt above the logo,
     // not a full-width dialog or a compatibility-preview banner.
     DrawFallbackText("Press Enter", {w * 0.508f, h * 0.586f},
                      35.0f, 0xB8A7A0);
-    logArtwork();
     return;
   }
 
@@ -204,7 +176,6 @@ void TitleMenu::Render() {
       Renderer->DrawSprite(
           *sprite, bounds.GetPos() + glm::vec2(20.0f, 0.0f),
           glm::vec4(1.0f, 1.0f, 1.0f, alpha));
-      spritesDrawn++;
     } else if (i < labels.size()) {
       // No duplicate text when the native Steam chips are available.
       DrawFallbackText(labels[i],
@@ -222,7 +193,6 @@ void TitleMenu::Render() {
   // (Its original tiny controller icons are not yet mapped.)
   DrawFallbackText("SELECT    ENTER    BACK",
                     {w * 0.165f, h - 67.0f}, 20.0f, 0xFFFFFF);
-  logArtwork();
 }
 
 }  // namespace SGHD
