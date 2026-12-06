@@ -97,6 +97,24 @@
       }
     },
     {
+      "name": "ci-release-ios-sim",
+      "description": "iOS arm64 Simulator Release build for CI (unsigned)",
+      "hidden": false,
+      "inherits": ["ci-release"],
+      "cacheVariables": {
+        "CMAKE_SYSTEM_NAME": "iOS",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_OSX_SYSROOT": "iphonesimulator",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "15.0",
+        "VCPKG_TARGET_TRIPLET": "arm64-ios-simulator",
+        "VCPKG_MANIFEST_DIR": "${sourceDir}/ios",
+        "IMPACTO_DISABLE_VULKAN": "ON",
+        "IMPACTO_DISABLE_FFMPEG": "ON",
+        "IMPACTO_DISABLE_OPENAL": "ON",
+        "IMPACTO_DISABLE_LIBASS": "ON"
+      }
+    },
+    {
       "name": "ci-release-switch",
       "description": "Nintendo Switch Build with DevKitPro A64 Toolchain",
       "hidden": false,
@@ -135,6 +153,12 @@
       "targets": [
         "install"
       ]
+    },
+    {
+      "name": "ci-release-ios-sim",
+      "description": "iOS arm64 Simulator Release (unsigned .app)",
+      "configurePreset": "ci-release-ios-sim",
+      "targets": ["install"]
     },
     {
       "name": "ci-release-switch",

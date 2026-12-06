@@ -69,6 +69,8 @@
 #include "profile/data/bgeff.h"
 #include "profile/ui/gamespecific.h"
 #include "profile/subtitle.h"
+#include "renderer/synthetic_scene.h"
+#include <cstdlib>
 
 namespace Impacto {
 
@@ -97,6 +99,15 @@ void Init() {
 #endif
   InitWindow();
   CreateRenderer();
+#ifdef IMPACTO_IOS
+  if (std::getenv("IMPACTO_IOS_SYNTHETIC_SCENE")) {
+    // Synthetic mode intentionally skips game-profile loading, so provide the
+    // same design-space dimensions the normal 1080p profiles use.
+    Profile::Game::DesignWidth = 1920.0f;
+    Profile::Game::DesignHeight = 1080.0f;
+    Renderer->Init();
+  }
+#endif
   InitCursors();
 
 #ifndef IMPACTO_DISABLE_IMGUI
@@ -237,6 +248,14 @@ void LauncherUpdate(float dt) {
 
 void LauncherRender() {
   Window->Update();
+
+#ifdef IMPACTO_IOS
+  if (std::getenv("IMPACTO_IOS_SYNTHETIC_SCENE")) {
+    RenderSyntheticSceneFrame();
+    Window->Draw();
+    return;
+  }
+#endif
 
 #ifndef IMPACTO_DISABLE_IMGUI
   Renderer->ImGuiBeginFrame();

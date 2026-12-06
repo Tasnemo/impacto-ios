@@ -7,7 +7,7 @@ name: iOS ARM64
 
 on:
   push:
-    branches: [phase-04-ios-build, phase-03-sghd-implementation]
+    branches: [phase-04-ios-build, phase-03-sghd-implementation, thread-09-ios-rendering]
   pull_request:
     branches: [master, phase-03-sghd-implementation]
   workflow_dispatch:
@@ -128,3 +128,58 @@ jobs:
             ci-build/ci-release-ios/vcpkg-manifest-install.log
             ${{ env.VCPKG_ROOT }}/buildtrees/**/*.log
           retention-days: 14
+
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 300
+    env:
+      VCPKG_COMMIT: 62159a45e18f3a9ac0548628dcaf74fcb60c6ff9
+      VCPKG_ROOT: ${{ github.workspace }}/.tools/vcpkg
+      VCPKG_MAX_CONCURRENCY: 4
+      CMAKE_BUILD_PARALLEL_LEVEL: 3
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/.cache/vcpkg,readwrite
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install pinned CMake and Ninja
+        run: |
+          python3 -m venv .tools/cmake
+          .tools/cmake/bin/pip install cmake==3.31.10 ninja==1.13.0
+          echo "$GITHUB_WORKSPACE/.tools/cmake/bin" >> "$GITHUB_PATH"
+      - name: Bootstrap pinned vcpkg
+        run: |
+          git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
+          git -C "$VCPKG_ROOT" checkout "$VCPKG_COMMIT"
+          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+          mkdir -p .cache/vcpkg ci-build-sim/logs artifacts-sim
+      - uses: actions/cache@v4
+        with:
+          path: .cache/vcpkg
+          key: ios-sim-${{ env.VCPKG_COMMIT }}-${{ hashFiles('ios/vcpkg.json', 'triplets/arm64-ios-simulator.cmake') }}
+          restore-keys: ios-sim-${{ env.VCPKG_COMMIT }}-
+      - name: Configure simulator build
+        run: cmake --preset ci-release-ios-sim 2>&1 | tee ci-build-sim/logs/configure.log
+      - name: Build and install simulator app
+        run: cmake --build --preset ci-release-ios-sim 2>&1 | tee ci-build-sim/logs/build.log
+      - name: Boot simulator and run synthetic scene
+        run: |
+          set -euo pipefail
+          APP="release/ci-release-ios-sim/Impacto.app"
+          DEVICE="iPhone 16"
+          xcrun simctl boot "$DEVICE" 2>/dev/null || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" "$APP"
+          xcrun simctl launch "$DEVICE" com.committeeofzero.impacto \
+            -e IMPACTO_IOS_SYNTHETIC_SCENE 1
+          sleep 8
+          xcrun simctl io "$DEVICE" screenshot artifacts-sim/synthetic-scene.png
+          CONTAINER=$(xcrun simctl get_app_container "$DEVICE" com.committeeofzero.impacto data)
+          find "$CONTAINER" -name Impacto_Log.txt -print -exec cp {} artifacts-sim/Impacto_Log.txt \;
+          test -s artifacts-sim/Impacto_Log.txt
+          grep -q "IOS_SYNTHETIC_SCENE_SUCCESS" artifacts-sim/Impacto_Log.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: impacto-ios-simulator-${{ github.sha }}
+          path: |
+            artifacts-sim/
+            ci-build-sim/logs/
+          retention-days: 30

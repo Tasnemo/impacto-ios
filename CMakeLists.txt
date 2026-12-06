@@ -9,7 +9,7 @@ if (POLICY CMP0174)
 endif()
 
 # iOS is an Apple platform but not a macOS one: the app is a UIKit bundle
-# built for the iphoneos sysroot, its resources live at the bundle root and
+# built for an iOS sysroot, its resources live at the bundle root and
 # only OpenGL ES is available (Thread 08).
 if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     set(IMPACTO_IOS ON)
@@ -72,6 +72,7 @@ set(Impacto_Src
     src/effects/chlcc/eyecatch.cpp
 
     src/renderer/renderer.cpp
+    src/renderer/synthetic_scene.cpp
     src/renderer/window.cpp
 
     src/data/savesystem.cpp
