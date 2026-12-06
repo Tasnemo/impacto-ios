@@ -65,6 +65,11 @@ class Font {
 
   virtual float GetAdvanceWidth(uint32_t glyphId) const = 0;
 
+  // Used by real-data bring-up diagnostics.  Most font implementations do
+  // not own a single sheet texture, so zero is a meaningful "not applicable"
+  // value here.
+  virtual uint32_t GetDebugSheetTextureId() const { return 0; }
+
   float BitmapEmWidth;
   float BitmapEmHeight;
 
@@ -109,6 +114,8 @@ class SingleSheetFont : public Font {
   virtual float GetAdvanceWidth(uint32_t glyphId) const override {
     return AdvanceWidths[glyphId];
   }
+
+  uint32_t GetDebugSheetTextureId() const override { return Sheet.Texture; }
 
  protected:
   SpriteSheet Sheet;

@@ -44,6 +44,7 @@ struct DialoguePage : public TextPage {
 
   std::vector<ProcessedTextGlyph> Name;
   bool RenderName = false;
+  bool DebugTextLogged = false;
 
   enum class AdvanceMethodType : uint8_t {
     Skip,
