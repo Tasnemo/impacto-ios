@@ -244,3 +244,21 @@ Same rules: asset-free, stay inside your own files, commit on your own branch, k
   only: title sheet id, sprite count drawn, background id/surface, alpha. That way the next
   real-data run confirms it.
 - Tests stay synthetic. No game data.
+
+## Task K (cxa): stall diagnostics. Owns `src/vm/**` heartbeat code, `src/text/dialoguepage.*` debug, `src/audio/**` debug, new `tests/compat/test_sghd_stall_heartbeat.py`
+Real data, long run: after ~72 messages a new scene loaded, a voice Vorbis stream was created, and
+the next 63-glyph message began typing. Its reveal froze after ~4 glyphs; Enter had no effect for
+6+ minutes. The process stayed alive and BGM continued. Nothing is logged while stuck.
+- Add a Debug heartbeat, every 5 s of game time **only while there has been no new message
+  page**. It is numbers only, one line:
+  - for each active VM thread: script buffer id, IP, current opcode bytes, wait counter /
+    `WaitSec`-style state, thread group, and flags
+  - dialogue page 0: AnimState, typewriter progress (glyphs shown / total), auto/skip flags,
+    `TextIsFullyOpaque`, and the fields the typewriter uses for voice sync (voice channel
+    playing?, position/duration, `IsSyncedWithAudio`/`ParallelStartGlyphs` or similar)
+  - the voice audio channel: state, position, duration and the stream's decode error flag
+- Read `src/text/typewritereffect.*` and the SGHD voice/`MesSetID` handling. If a cause is
+  evident from the code (e.g. a reveal synced to a voice whose duration is 0 or unknown, so
+  progress never advances), fix it with a safe fallback: never let a voice stall a reveal. Keep
+  the heartbeat either way.
+- Synthetic tests only.
