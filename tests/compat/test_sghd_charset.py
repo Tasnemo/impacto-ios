@@ -64,10 +64,16 @@ class SghdCharset(unittest.TestCase):
                             ("wordEndingPuncts", gen.WORD_ENDING),
                             ("wordStartingPuncts", gen.WORD_STARTING)):
             with self.subTest(name=name):
-                decoded = {CHARSET[i] for i in sgps3_index_list(name)}
+                ps3_ids = set(sgps3_index_list(name))
+                if name == "wordStartingPuncts":
+                    # Deliberate divergence (round 9, real Steam data): the
+                    # spaces (ids 0 and 63) are not word-starting punctuation,
+                    # or no English line can break at a space.
+                    ps3_ids -= {0, 63}
+                decoded = {CHARSET[i] for i in ps3_ids}
                 self.assertEqual(decoded, set(chars))
                 ids = {CHARSET.index(c) for c in chars}
-                self.assertEqual(ids, set(sgps3_index_list(name)))
+                self.assertEqual(ids, ps3_ids)
 
     def test_steam_glyph_grid_covers_the_charset(self):
         # Gap M1 closed (Thread 06): font.lua now describes the Steam

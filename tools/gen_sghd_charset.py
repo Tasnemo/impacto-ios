@@ -21,7 +21,12 @@ SPACES = " \u3000"
 # Same glyphs as the hand-written index lists in profiles/sgps3/charset.lua
 WORD_ENDING = ("、。．，？！〜”ー）〕］｝〉》」』】☆★♪々"
                "ぁぃぅぇぉっゃゅょァィゥェォッャュョ–")
-WORD_STARTING = "\u3000 “（〔［｛〈《「『【"
+# Spaces are deliberately NOT word-starting punctuation. Round 9 (real Steam
+# data): the game's own SetNGmoji instruction flags the space (glyph 63) as
+# WordEndingPunct (it may not start a line), so with spaces also flagged
+# WordStartingPunct here no line could ever break at a space: every long
+# line was cut mid-word by the forced fallback.
+WORD_STARTING = "“（〔［｛〈《「『【"
 
 
 def lua_string(text: str) -> str:

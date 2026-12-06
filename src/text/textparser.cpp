@@ -218,9 +218,16 @@ void TextParser::ParseStringToken<STT_Character>(const StringToken& token) {
               breakCharacter < 1 ||
               !(StringToken::GetFlags(Glyphs[breakCharacter - 1].CharId) &
                 dontBreakBeforeFlags);
+          // A space is always a valid break point: leading whitespace is
+          // dropped from the new line below, so a game's "may not start a
+          // line" (WordEndingPunct) mark on spaces is still honoured. SGHD's
+          // own SetNGmoji list marks the space that way, which otherwise
+          // left no break point in any English line (round 9).
+          const uint8_t curFlags =
+              StringToken::GetFlags(Glyphs[breakCharacter].CharId);
           const bool curCharacterAllowsBreak =
-              !(StringToken::GetFlags(Glyphs[breakCharacter].CharId) &
-                dontBreakOnFlags);
+              (curFlags & +CharacterTypeFlags::Space) ||
+              !(curFlags & dontBreakOnFlags);
 
           if (prevCharacterAllowsBreak && curCharacterAllowsBreak) {
             WrapBreakFound = true;

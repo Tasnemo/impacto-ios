@@ -14,5 +14,5 @@ UpdateCharset(charsetInternal);
 
 -- common/charset.lua only applies WordStartingPuncts when a field named
 -- WordStartingPunct exists, so apply them explicitly.
-AddCharsetFlag("　 “（〔［｛〈《「『【", charsetInternal.CharsetStr,
+AddCharsetFlag("“（〔［｛〈《「『【", charsetInternal.CharsetStr,
                CharacterTypeFlags.WordStartingPunct);

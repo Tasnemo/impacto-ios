@@ -92,6 +92,23 @@ class SghdTextWrap(unittest.TestCase):
             self.assertIn(f"GetFlags({glyph_id})", source)
         self.assertIn("GetFlagEntryCount", header)
 
+    def test_space_is_always_a_break_point(self):
+        # Round 9: SGHD's SetNGmoji marks the space WordEndingPunct at runtime
+        # (flags 5); a space must still be breakable or no English line wraps.
+        source = (REPO / "src/text/textparser.cpp").read_text()
+        self.assertIn("(curFlags & +CharacterTypeFlags::Space) ||", source)
+
+    def test_sghd_spaces_are_not_word_starting_punct(self):
+        gen = (REPO / "tools/gen_sghd_charset.py").read_text(encoding="utf-8")
+        line = next(l for l in gen.splitlines() if l.startswith("WORD_STARTING ="))
+        self.assertNotIn("\\u3000", line)
+        self.assertNotIn("　", line)
+        self.assertNotIn('" ', line)
+        charset = (REPO / "profiles/sghd/charset.lua").read_text(encoding="utf-8")
+        flag_call = charset[charset.index('AddCharsetFlag("'):]
+        self.assertFalse(flag_call.startswith('AddCharsetFlag("　'))
+        self.assertFalse(flag_call.startswith('AddCharsetFlag(" '))
+
 
 if __name__ == "__main__":
     unittest.main()
