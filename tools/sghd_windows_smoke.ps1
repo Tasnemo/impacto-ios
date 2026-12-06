@@ -164,8 +164,10 @@ try {
   Start-Sleep -Seconds $GameplayWaitSeconds
   for ($step = 1; $step -le $AdvanceSteps; $step++) {
     Send-SafeEnter $handle
+    # PS 5.1 Start-Sleep -Seconds takes an int: use milliseconds for fractions.
+    # Capture after the wait so the new line has had time to type out.
+    Start-Sleep -Milliseconds ([int][Math]::Round($AdvanceIntervalSeconds * 1000))
     if ($Screenshots) { Capture-Window $handle (Join-Path $outdir ("04-step-{0:D2}.png" -f $step)) }
-    if ($step -lt $AdvanceSteps) { Start-Sleep -Seconds $AdvanceIntervalSeconds }
   }
   $proc.Refresh()
   if (!$proc.HasExited -and $Screenshots) {

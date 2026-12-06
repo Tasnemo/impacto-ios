@@ -204,7 +204,8 @@ void DialoguePage::Render(const float alpha,
            first.DestRect.Width, first.DestRect.Height, first.Opacity,
            first.Colors.TextColor, debugWinType, modeInfo.WindowPos.x,
            modeInfo.WindowPos.y, modeInfo.MaxLineWidth,
-           DialogueFont->GetDebugSheetTextureId(), Bounds.X, Bounds.Y,
+           DialogueFont ? DialogueFont->GetDebugSheetTextureId() : 0u,
+           Bounds.X, Bounds.Y,
            Bounds.Width, Bounds.Height);
     DebugTextLogged = true;
   }
