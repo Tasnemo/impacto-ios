@@ -159,3 +159,26 @@ New real-data evidence (numbers only):
 - **Add Debug logging** (once per message, numbers only): the parser's `ModeInfo.MaxLineWidth`,
   `WindowPos`, which mode index it used, the max `CurrentX` reached, and whether a break was
   searched for / found. Fix the mismatch if the code shows it.
+
+### Task E2 (cxa): why no break point is found (round 8 evidence)
+Round 8 (CI build `63bd628d`, real data) shows the forced fallback working:
+- the 67-glyph message is now 2 lines, `bounds` width 1510.5 ≤ `maxWidth` 1527, `maxCurrentX` 1542
+- but **`breakSearched=true breakFound=false`**, so it's split mid-word
+
+Static evidence says a break should be found:
+- Spaces in SG00_01 are glyph token 0x803F (id 63). There's no SetLeftMargin token in the text.
+- Replicating `profiles/common/charset.lua` + `profiles/sghd/charset.lua` gives these flags:
+  - id 63: Space|WordStartingPunct
+  - ids 164–183 (lowercase letters): Alphabet
+  - id 193: WordEndingPunct|Alphabet
+- With those flags, the loop in `TextParser::ParseStringToken<STT_Character>` breaks at the space.
+
+So at runtime either the glyph `CharId`s or `StringToken::GetFlags` differ. Add a Debug log, numbers only:
+- **When a break search fails:** `LastLineStart`, `Glyphs.size()`, and for the last 12 glyphs
+  `CharId` and `GetFlags(CharId)`.
+- **Once at charset load** (`Profile::Charset::Load`): the number of flag entries, and the flags
+  of ids 0, 63, 164 and 193.
+
+Then fix the root cause if the code makes it clear: for example a different key or offset
+between charset ids and token values (0x8000 bit, or ids shifted by the font), or the flags never
+being loaded for SGHD. Tests stay synthetic.
