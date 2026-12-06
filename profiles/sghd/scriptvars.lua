@@ -58,6 +58,14 @@ sv.SW_MASK1POSX = 2332;
 sv.SW_MASK1POSY = 2333;
 sv.SW_MASK1SIZEX = 2334;
 sv.SW_MASK1SIZEY = 2335;
+-- Round 7 (real data): the inherited common SW_MESWIN0TYPE = 4422 is not a
+-- message-window field in the Steam scripts. W4420..W4427 is a colour/alpha/
+-- priority block there (W4420 = 0 or 0xFFFFFF, W4421 = 0..256, W4422 = 100/
+-- 34/14 and W4427 = W4422 + 20). Reading W4422 = 34 (0x22) as window flags set
+-- DontDrawText (bit 5) and hid every line. No Steam script references W31xx,
+-- so pair the window type with SW_MESMODE0 (3173) like CHLCC: it stays 0 and
+-- the window, text and wait icon are drawn.
+sv.SW_MESWIN0TYPE = 3172;
 sv.SW_MESMODE0 = 3173;
 sv.SW_CHA1POSX = 2600;
 sv.SW_CHA1POSY = 2601;

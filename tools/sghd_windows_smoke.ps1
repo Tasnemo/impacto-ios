@@ -131,11 +131,16 @@ function Capture-Window([IntPtr]$window, [string]$path) {
   $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
   $hdc = $graphics.GetHdc()
   try {
-    if (![ImpactoWindow]::PrintWindow($window, $hdc, 2)) { throw "PrintWindow failed" }
+    try {
+      if (![ImpactoWindow]::PrintWindow($window, $hdc, 2)) { throw "PrintWindow failed" }
+    } finally {
+      # GDI+ copies the HDC contents into the bitmap only on ReleaseHdc: saving
+      # before it writes an empty, fully transparent PNG (seen in round 7).
+      $graphics.ReleaseHdc($hdc)
+      $graphics.Dispose()
+    }
     $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
   } finally {
-    $graphics.ReleaseHdc($hdc)
-    $graphics.Dispose()
     $bitmap.Dispose()
   }
 }
