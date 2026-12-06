@@ -25,19 +25,29 @@ static Texture LoadTexture(Io::Stream* stream, std::string name) {
   return texture;
 }
 
+static bool IsSghdTitleSheet(Io::AssetPath const& path) {
+  return path.Mount == "system" && path.Id == 30;
+}
+
+// Alpha coverage of the (0,0,1920,1080) crop. Only for uncompressed RGBA with
+// a buffer of the expected size; anything else reports -1 (never reads past
+// the buffer, e.g. for block-compressed formats).
 static std::pair<double, double> SghdTitleAlphaStats(Texture const& texture) {
+  if (texture.Format != TexFmt_RGBA || texture.Width <= 0 || texture.Height <= 0 ||
+      texture.Buffer.size() <
+          static_cast<size_t>(texture.Width) * texture.Height * 4) {
+    return {-1.0, -1.0};
+  }
   int const cropWidth = std::min(texture.Width, 1920);
   int const cropHeight = std::min(texture.Height, 1080);
   uint64_t alphaPixels = 0;
   uint64_t alphaSum = 0;
   uint64_t pixels = 0;
-  int const channels = texture.Format == TexFmt_RGBA ? 4
-                       : texture.Format == TexFmt_RGB ? 3
-                                                       : 1;
+  int const channels = 4;
   for (int y = 0; y < cropHeight; ++y) {
     for (int x = 0; x < cropWidth; ++x) {
       size_t const offset = (static_cast<size_t>(y) * texture.Width + x) * channels;
-      uint8_t const alpha = channels == 4 ? texture.Buffer[offset + 3] : 255;
+      uint8_t const alpha = texture.Buffer[offset + channels - 1];
       alphaPixels += alpha > 0;
       alphaSum += alpha;
       pixels++;
@@ -49,7 +59,7 @@ static std::pair<double, double> SghdTitleAlphaStats(Texture const& texture) {
 
 static void LogSghdTitleTexture(Texture const& texture, Io::AssetPath const& path,
                                 uint32_t textureId, double coverage, double mean) {
-  if (path.Mount != "system" || path.Id != 30) return;
+  if (!IsSghdTitleSheet(path)) return;
   ImpLog(LogLevel::Debug, LogChannel::TextureLoad,
          "SGHD TitleTexture archive={} entry={} success={} fourcc=0x{:08x} "
          "format={} decoded=({}, {}) texture={} alphaCoverage={:.3f} "
@@ -94,7 +104,10 @@ void LoadSpritesheets() {
   for (auto& [name, future] : futures) {
     SpriteSheet& sheet = SpriteSheets[name];
     Texture texture = future.get();
-    auto const [coverage, mean] = SghdTitleAlphaStats(texture);
+    // Scan pixels only for the SGHD title sheet, not every sheet at startup.
+    auto const [coverage, mean] = IsSghdTitleSheet(sheet.Path)
+                                      ? SghdTitleAlphaStats(texture)
+                                      : std::pair<double, double>{-1.0, -1.0};
     uint32_t const textureId = texture.Submit();
     LogSghdTitleTexture(texture, sheet.Path, textureId, coverage, mean);
     sheet.Texture = textureId;
