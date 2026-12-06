@@ -262,8 +262,9 @@ void TextParser::ParseStringToken<STT_Character>(const StringToken& token) {
           for (size_t i = breakCharacter; i < Glyphs.size(); i++) {
             Glyphs[i].Move({-offset, 0.0f});
           }
-          CurrentX = Glyphs.back().DestRect.Right() - ModeInfo.WindowPos.x;
-          MaxCurrentXReached = std::max(MaxCurrentXReached, CurrentX);
+          // The pen moves with the text: keep advance-based spacing (a
+          // glyph's visual right edge can differ from the next pen position).
+          CurrentX -= offset;
         } else {
           CurrentX = 0.0f;
         }
