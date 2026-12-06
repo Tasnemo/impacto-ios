@@ -77,6 +77,7 @@ void DialoguePage::Clear() {
   CurrentLineTopMargin = 0.0f;
 
   AdvanceMethod = AdvanceMethodType::Skip;
+  DebugTextLogged = false;
 }
 
 void DialoguePage::AddString(Vm::Sc3VmThread* ctx, std::optional<int> voiceId,
@@ -92,6 +93,7 @@ void DialoguePage::AddString(Vm::Sc3VmThread* ctx, std::optional<int> voiceId,
   const size_t typeWriterStart = Glyphs.size();
 
   DialogueTextParserInst.ParseString(*this, ctx);
+  DebugTextLogged = false;
 
   RenderName = ScrWork[SW_MESNAMEID0 + Id] != NO_NAME || !Name.empty();
 
@@ -179,6 +181,26 @@ void DialoguePage::Render(const float alpha,
   // dialogue text
   if (GetFlag(SF_UIHIDDEN)) return;
   if (FadeAnimation.IsOut()) return;
+
+  // Log one compact snapshot per message before the text gate. This keeps
+  // real-data bring-up actionable without logging message contents.
+  if (!DebugTextLogged && !Glyphs.empty()) {
+    const auto& first = Glyphs.front();
+    const auto& modeInfo = GetTextModeInfo();
+    const int debugWinType =
+        ScrWork[SW_MESWIN0TYPE + Profile::Vm::ScrWorkMesStructSize * Id];
+    ImpLog(LogLevel::Debug, LogChannel::Render,
+           "DialogueText page {:d}: glyphs={} first=({:.1f},{:.1f},{:.1f},{:.1f}) "
+           "opacity={:.3f} color=0x{:06x} winType=0x{:04x} "
+           "modeWindow=({:.1f},{:.1f}) maxWidth={:.1f} fontTexture={} bounds=({:.1f},{:.1f},{:.1f},{:.1f})\n",
+           Id, Glyphs.size(), first.DestRect.X, first.DestRect.Y,
+           first.DestRect.Width, first.DestRect.Height, first.Opacity,
+           first.Colors.TextColor, debugWinType, modeInfo.WindowPos.x,
+           modeInfo.WindowPos.y, modeInfo.MaxLineWidth,
+           DialogueFont->GetDebugSheetTextureId(), Bounds.X, Bounds.Y,
+           Bounds.Width, Bounds.Height);
+    DebugTextLogged = true;
+  }
 
   glm::vec4 opacityTint(1.0f);
   opacityTint.a = glm::smoothstep(0.0f, 1.0f, FadeAnimation.Progress) * alpha;
