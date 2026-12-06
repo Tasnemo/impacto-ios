@@ -182,3 +182,28 @@ So at runtime either the glyph `CharId`s or `StringToken::GetFlags` differ. Add 
 Then fix the root cause if the code makes it clear: for example a different key or offset
 between charset ids and token values (0x8000 bit, or ids shifted by the font), or the flags never
 being loaded for SGHD. Tests stay synthetic.
+
+## Task H (cxb): record rounds 8 to 10 in the docs. Owns `docs/**` only
+Facts and numbers only; no game text, screenshots or logs.
+- `docs/threads/07c-title-menu.md`: add "Rounds 8–10 (real Steam data, fetched headlessly)".
+  - **Round 8 (`63bd628d`):** the 67-glyph message wraps to 2 lines inside `maxWidth` 1527, but
+    `breakFound=false` (forced mid-word split).
+  - **Round 9 (`a78a21c1`):** the space glyph 63 loads with flags 3 (Space|WordStartingPunct from
+    our generated SGHD charset), and at runtime has flags 5/7. The game's own `SetNGmoji`
+    instruction adds WordEndingPunct ("may not start a line") to the space. Impacto breaks *at*
+    the space, so no break point existed in any English line.
+  - **Fix (`c63a23e1`, `11d54452`):** a Space glyph is always a valid break point (leading
+    spaces are dropped from the new line), unless the next non-space glyph is WordEndingPunct (no
+    closing quote at line start). `tools/gen_sghd_charset.py` no longer flags spaces as
+    WordStartingPunct, a deliberate divergence from the PS3 list.
+  - **Round 10 (`11d54452`):** `breakFound=true`; the line wraps at a word boundary, width 1434
+    ≤ 1527.
+- **Smoke tool:** `-Audio Capture` is the default (silent runs through OpenAL Soft's wave writer,
+  per process); see `docs/windows-smoke.md`. Real-data runs reported peak ~0.52, 0 clipped
+  samples, and capture length matching run length.
+- `docs/project-state.md`, `docs/compatibility-matrix.md`, `docs/thread-index.md` and
+  `docs/roadmap.md`: dialogue text renders and wraps on real data, so mark row 07d accordingly.
+  Remaining known items: title artwork missing, background mode 720 fallback, phone stubs, movies
+  (Bink 2) skipped.
+- `docs/handoff.md`: real-data rounds need no owner action. Claude fetches CI builds headlessly,
+  and test runs are silent.
