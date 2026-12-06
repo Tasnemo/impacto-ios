@@ -39,13 +39,14 @@ static std::vector<std::pair<size_t, size_t>> Ranges(
 }
 
 static Sc3VmThread* MainThread() {
-  const uint32_t threadId = ScrWork[SW_MAINTHDP] & 0x7FFFFFFF;
-  // SGHD stores a zero-based thread-pool id here.  In the real Steam startup
-  // flow zero is the active startup/main script thread, not "no thread".
-  if (threadId >= MaxThreads) return nullptr;
-  Sc3VmThread* thread = &ThreadPool[threadId];
-  if (thread->IpOffset == 0) return nullptr;
-  return thread;
+  const int threadId = ScrWork[SW_MAINTHDP] & 0x7FFFFFFF;
+  // Round 6 (real Steam data): SW_MAINTHDP reads 0 while the story script
+  // SG00_01.SCX runs on thread 26 and thread 0 is _STARTUP_WIN.SCX. So 0 is
+  // not "the main thread" here; saving thread 0 would restore the wrong
+  // script. Keep variables-only saves until SGHD's main-thread pointer is
+  // understood.
+  if (threadId <= 0 || threadId >= MaxThreads) return nullptr;
+  return &ThreadPool[threadId];
 }
 
 SaveSystem::SaveSystem() {
@@ -132,9 +133,14 @@ void SaveSystem::SaveMemory() {
 
   Sc3VmThread const* thd = MainThread();
   if (thd == nullptr) {
-    ImpLog(LogLevel::Warning, LogChannel::IO,
-           "SaveMemory: SW_MAINTHDP does not name a script thread; saving "
-           "variables only\n");
+    // the game calls SaveMemory on every text advance: warn once, not per line
+    static bool warned = false;
+    if (!warned) {
+      warned = true;
+      ImpLog(LogLevel::Warning, LogChannel::IO,
+             "SaveMemory: SW_MAINTHDP does not name a script thread; saving "
+             "variables only [logged once]\n");
+    }
     return;
   }
   entry.MainThreadExecPriority = thd->ExecPriority;
