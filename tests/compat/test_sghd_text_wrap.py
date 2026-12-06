@@ -96,7 +96,9 @@ class SghdTextWrap(unittest.TestCase):
         # Round 9: SGHD's SetNGmoji marks the space WordEndingPunct at runtime
         # (flags 5); a space must still be breakable or no English line wraps.
         source = (REPO / "src/text/textparser.cpp").read_text()
-        self.assertIn("(curFlags & +CharacterTypeFlags::Space) ||", source)
+        self.assertIn("spaceBreakAllowed || !(curFlags & dontBreakOnFlags)", source)
+        # ...but not when the next real glyph may not start a line (e.g. ”)
+        self.assertIn("+CharacterTypeFlags::WordEndingPunct);", source)
 
     def test_sghd_spaces_are_not_word_starting_punct(self):
         gen = (REPO / "tools/gen_sghd_charset.py").read_text(encoding="utf-8")

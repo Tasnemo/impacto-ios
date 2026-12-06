@@ -223,11 +223,26 @@ void TextParser::ParseStringToken<STT_Character>(const StringToken& token) {
           // line" (WordEndingPunct) mark on spaces is still honoured. SGHD's
           // own SetNGmoji list marks the space that way, which otherwise
           // left no break point in any English line (round 9).
+          // The glyph that will really start the new line (after the dropped
+          // spaces) must still not be may-not-start-line punctuation, e.g. a
+          // closing quote after a space.
           const uint8_t curFlags =
               StringToken::GetFlags(Glyphs[breakCharacter].CharId);
+          bool spaceBreakAllowed = false;
+          if (curFlags & +CharacterTypeFlags::Space) {
+            size_t next = breakCharacter + 1;
+            while (next < Glyphs.size() &&
+                   (StringToken::GetFlags(Glyphs[next].CharId) &
+                    +CharacterTypeFlags::Space)) {
+              next++;
+            }
+            spaceBreakAllowed =
+                next >= Glyphs.size() ||
+                !(StringToken::GetFlags(Glyphs[next].CharId) &
+                  +CharacterTypeFlags::WordEndingPunct);
+          }
           const bool curCharacterAllowsBreak =
-              (curFlags & +CharacterTypeFlags::Space) ||
-              !(curFlags & dontBreakOnFlags);
+              spaceBreakAllowed || !(curFlags & dontBreakOnFlags);
 
           if (prevCharacterAllowsBreak && curCharacterAllowsBreak) {
             WrapBreakFound = true;
