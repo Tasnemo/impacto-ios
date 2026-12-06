@@ -18,6 +18,10 @@ param(
   [ValidateRange(0, 3600)][double]$AdvanceIntervalSeconds = 1,
   [ValidateRange(0, 2000)][int]$ScreenshotEvery = 0,
   [ValidateRange(1, 86400)][double]$HangSeconds = 45,
+  # Detector self-test only: suspend the game process after this advance step
+  # (a real frozen engine loop: no log, window stops answering), then resume
+  # it once the hang is reported so it can close normally. 0 = off.
+  [ValidateRange(0, 2000)][int]$TestFreezeAfterStep = 0,
   # Capture (default): the full audio path runs, but OpenAL Soft writes the
   # mixed output to audio.wav instead of the speakers; the report gets level,
   # clipping and silence checks. Mute: no output at all. Speakers: as before.
@@ -97,65 +101,18 @@ function Read-Log([string]$path) {
   return ""
 }
 
-# Incremental: reads only the bytes appended since the last call (whole lines
-# only), so long runs do not re-parse the growing log every 250 ms.
-function Update-ProgressCounts($monitor) {
-  if (!(Test-Path -LiteralPath $monitor.path)) { return }
-  $stream = [System.IO.File]::Open($monitor.path, [System.IO.FileMode]::Open,
-    [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)
-  try {
-    if ($stream.Length -le $monitor.offset) { return }
-    [void]$stream.Seek($monitor.offset, [System.IO.SeekOrigin]::Begin)
-    $buffer = New-Object byte[] ($stream.Length - $monitor.offset)
-    $read = $stream.Read($buffer, 0, $buffer.Length)
-  } finally { $stream.Dispose() }
-  $lastNewline = [Array]::LastIndexOf($buffer, [byte]10, $read - 1)
-  if ($lastNewline -lt 0) { return }
-  $chunk = [System.Text.Encoding]::UTF8.GetString($buffer, 0, $lastNewline + 1)
-  $monitor.offset += $lastNewline + 1
-  $monitor.counts.loading += ([regex]::Matches($chunk, 'Loading script')).Count
-  $monitor.counts.dialogue += ([regex]::Matches($chunk, 'DialogueText page')).Count
-  $monitor.counts.vm += ([regex]::Matches($chunk, '(?m)^.*\[VM\].*$')).Count
+. (Join-Path $PSScriptRoot "smoke_hang_detector.ps1")
+$script:SkippedScreenshots = 0
+$script:TestFrozen = $false
+if (-not ("SmokeFreeze" -as [type])) {
+  Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class SmokeFreeze {
+  [DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr process);
+  [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr process);
 }
-
-function Get-ProgressSnapshot($monitor) {
-  Update-ProgressCounts $monitor
-  [pscustomobject]@{
-    loading = $monitor.counts.loading
-    dialogue = $monitor.counts.dialogue
-    vm = $monitor.counts.vm
-  }
-}
-
-function Start-ProgressMonitor([string]$path, [System.Diagnostics.Stopwatch]$timer) {
-  $monitor = [pscustomobject]@{ path = $path; offset = [long]0
-    counts = [pscustomobject]@{ loading = 0; dialogue = 0; vm = 0 }; last = $null
-    lastProgressSeconds = $timer.Elapsed.TotalSeconds; hangDetected = $false
-    hangAfterSeconds = $null }
-  $monitor.last = Get-ProgressSnapshot $monitor
-  $monitor
-}
-
-function Wait-WithHangDetection($monitor, [System.Diagnostics.Stopwatch]$timer,
-                                 [double]$seconds, [double]$hangSeconds) {
-  $deadline = $timer.Elapsed.TotalSeconds + $seconds
-  while ($timer.Elapsed.TotalSeconds -lt $deadline) {
-    $current = Get-ProgressSnapshot $monitor
-    if (($current.loading -gt $monitor.last.loading) -or
-        ($current.dialogue -gt $monitor.last.dialogue) -or
-        ($current.vm -gt $monitor.last.vm)) {
-      $monitor.last = $current
-      $monitor.lastProgressSeconds = $timer.Elapsed.TotalSeconds
-    }
-    if (($timer.Elapsed.TotalSeconds - $monitor.lastProgressSeconds) -ge $hangSeconds) {
-      $monitor.hangDetected = $true
-      $monitor.hangAfterSeconds = [math]::Round($timer.Elapsed.TotalSeconds - $monitor.lastProgressSeconds, 3)
-      return $false
-    }
-    $remaining = [math]::Max(1, [int][math]::Min(250, ($deadline - $timer.Elapsed.TotalSeconds) * 1000))
-    Start-Sleep -Milliseconds $remaining
-  }
-  return !$monitor.hangDetected
+'@
 }
 
 function Wait-ForLogMarker([string]$path, [string]$pattern,
@@ -189,6 +146,13 @@ function Send-EnterUntilLogMarker([IntPtr]$window, [string]$path, [string]$patte
 }
 
 function Capture-Window([IntPtr]$window, [string]$path) {
+  # PrintWindow waits for the target to paint: on a frozen game it blocks,
+  # which also stalled the hang detector (round 11: hang reported ~65 s late).
+  if (!(Test-WindowResponding $window)) {
+    Write-Warning "Window not responding; skipped screenshot $(Split-Path -Leaf $path)"
+    $script:SkippedScreenshots++
+    return
+  }
   $rect = New-Object ImpactoWindow+Rect
   if (![ImpactoWindow]::GetWindowRect($window, [ref]$rect)) { throw "GetWindowRect failed" }
   $width = $rect.Right - $rect.Left
@@ -352,7 +316,7 @@ try {
   [void](Send-EnterUntilLogMarker $handle $logPath "TitleMenu: press start" $timer $TitleWaitSeconds "TitleMenu: press start")
   if ($Screenshots) { Capture-Window $handle (Join-Path $outdir "02-title-menu.png") }
   [void](Send-EnterUntilLogMarker $handle $logPath "TitleMenu: main menu choice" $timer $GameplayWaitSeconds "START selection")
-  $monitor = Start-ProgressMonitor $logPath $timer
+  $monitor = Start-ProgressMonitor $logPath $timer $handle
   if (!(Wait-WithHangDetection $monitor $timer $GameplayWaitSeconds $HangSeconds)) {
     Write-Warning "No script, dialogue, or VM progress for $($monitor.hangAfterSeconds) seconds; stopping advances"
   }
@@ -361,6 +325,11 @@ try {
     if ($monitor.hangDetected) { break }
     Send-SafeEnter $handle
     $stepsDone = $step
+    if ($TestFreezeAfterStep -gt 0 -and $step -eq $TestFreezeAfterStep) {
+      Write-Warning "Detector self-test: suspending the game after step $step"
+      [void][SmokeFreeze]::NtSuspendProcess($proc.Handle)
+      $script:TestFrozen = $true
+    }
     # Wait for the requested interval while watching for a stalled log.
     if (!(Wait-WithHangDetection $monitor $timer $AdvanceIntervalSeconds $HangSeconds)) {
       Write-Warning "No script, dialogue, or VM progress for $($monitor.hangAfterSeconds) seconds; stopping advances"
@@ -372,6 +341,11 @@ try {
   $proc.Refresh()
   if (!$proc.HasExited -and $Screenshots) {
     Capture-Window $handle (Join-Path $outdir "03-gameplay.png")
+  }
+  if ($script:TestFrozen -and !$proc.HasExited) {
+    # The capture above ran against the frozen window (guard must skip it);
+    # resume now so the game can close and finish audio.wav normally.
+    [void][SmokeFreeze]::NtResumeProcess($proc.Handle)
   }
 
   $log = if (Test-Path -LiteralPath $logPath) {
@@ -416,6 +390,9 @@ try {
     "error_counts" = $errorCounts
     "hang_detected" = [bool]$monitor.hangDetected
     "hang_after_seconds" = $monitor.hangAfterSeconds
+    "window_hung_at_hang" = $monitor.windowHungAtHang
+    "last_log_line_age_seconds" = $monitor.lastLogLineAgeSeconds
+    "skipped_screenshots" = $script:SkippedScreenshots
     "advance_steps_done" = $stepsDone
     "audio_mode" = $Audio
     "run_seconds" = [math]::Round($timer.Elapsed.TotalSeconds, 1)
