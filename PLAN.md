@@ -207,3 +207,40 @@ Facts and numbers only; no game text, screenshots or logs.
   (Bink 2) skipped.
 - `docs/handoff.md`: real-data rounds need no owner action. Claude fetches CI builds headlessly,
   and test runs are silent.
+
+# Thread 07e: play further, headlessly
+Same rules: asset-free, stay inside your own files, commit on your own branch, keep tests green.
+
+## Task I (cxa): long-run smoke mode. Owns `tools/sghd_windows_smoke.ps1`, `docs/windows-smoke.md`, `tests/compat/test_windows_smoke_tool.py`
+- **Long runs:** `-AdvanceSteps` up to 2000. New `-ScreenshotEvery N` (default 0 = only at the
+  end); keep today's behaviour when `-Screenshots` is used without it.
+- **Hang detection:** stop advancing and report a hang when the log has had no new
+  `Loading script`, `DialogueText page` or VM line for `-HangSeconds` (default 45).
+- **Report additions** (numbers and names only, never text):
+  - `scripts_loaded`: the ordered, de-duplicated list of `Loading script "X"` names
+  - `last_script`
+  - `messages_shown`: the count of `DialogueText page 0: glyphs=[1-9]`
+  - `new_stub_counts`: STUB instruction name → count
+  - `error_counts`: ERROR line class → count, using the message text up to the first digit
+  - `hang_detected` and `hang_after_seconds`
+  - `advance_steps_done`
+- Keep the `-Audio` behaviour. Silences can now be long and many: keep only the first 20 plus a
+  total count.
+- Tests: assert the new parameters and fields, and that no screenshot is taken per step by default.
+
+## Task J (cxb): missing title artwork. Owns `src/hud/**/titlemenu*`, `src/games/sghd/**` title code, `profiles/sghd/hud/titlemenu.lua`, `profiles/sghd/sprites.lua`, new `tests/compat/test_sghd_title_art*.py`
+- **Evidence (real data, round 6+):**
+  - The title flow works: press start, then START with `SW_TITLECUR = 0`.
+  - **No title artwork or logo is drawn.** The screen shows only the default/plain background
+    and the menu.
+  - `_STARTUP_WIN.SCX` drives the title through the common variables SW_TITLEDISPCT W2119,
+    SW_TITLEMODE W2115 and SW_TITLECUR W2139.
+  - At startup it runs `10 01 LoadBackground (W 2307) (W 2306)` (album bank), and title
+    instructions `TitleMenu(type: 0/1)` are stubs.
+- **Find** what the SGHD title menu needs in order to draw: which sheet, sprites and background
+  (title BG id, `system.mpk` or `bg.mpk` entries), and whether `TitleMenuType.SGHD` renders
+  anything or expects the script to draw through backgrounds.
+- **Fix** what the code and profile evidence show. Add a Debug log once per title show, numbers
+  only: title sheet id, sprite count drawn, background id/surface, alpha. That way the next
+  real-data run confirms it.
+- Tests stay synthetic. No game data.
