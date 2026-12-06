@@ -38,6 +38,20 @@ class WindowsSmokeToolTests(unittest.TestCase):
         self.assertIn("Start-Sleep -Milliseconds 120", self.text[down:up])
         self.assertIn("Send-EnterUntilLogMarker", self.text)
 
+    def test_audio_is_silent_by_default_but_still_captured(self):
+        self.assertRegex(self.text, r'\[string\]\$Audio\s*=\s*"Capture"')
+        self.assertIn("drivers=$driver", self.text)
+        self.assertIn('"wave"', self.text)
+        self.assertIn('"null"', self.text)
+        self.assertIn("audio_clipped_samples", self.text)
+
+    def test_audio_redirect_is_process_scoped_and_restored(self):
+        self.assertIn('SetEnvironmentVariable("ALSOFT_CONF", $iniPath, "Process")', self.text)
+        self.assertNotRegex(self.text, r'SetEnvironmentVariable\([^)]*"(User|Machine)"\)')
+        launch = self.text.index("$proc = Start-Process")
+        restore = self.text.index("$alsoftSaved[$k]", launch)
+        self.assertLess(launch, restore)
+
     def test_no_machine_specific_game_path_is_embedded(self):
         self.assertNotRegex(self.text, r"[A-Za-z]:\\Users\\|Program Files|SteamLibrary")
         self.assertIn("EngineDir", self.text)

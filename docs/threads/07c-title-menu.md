@@ -38,6 +38,28 @@ opcode types and choice ids are recorded here and in the fixture
   and Enter retry, DPI-aware capture, and `-AdvanceSteps`; see
   [windows-smoke.md](../windows-smoke.md).
 
+## Round 7 (real Steam data)
+
+- SGHD inherited the common `SW_MESWIN0TYPE = 4422`. In the Steam scripts,
+  W4420..W4427 is a colour/alpha/priority block: W4420 is 0 or 0xFFFFFF,
+  W4421 is 0..256, W4422 is 100/34/14, and W4427 is W4422 + 20. The engine
+  read 34 (0x22) as window flags; bit 5 (`DontDrawText`) hid all text.
+- `profiles/sghd/scriptvars.lua` now sets `SW_MESWIN0TYPE = 3172`, paired
+  with `SW_MESMODE0 = 3173`. No Steam script references W31xx. Real-data
+  verification shows dialogue text draws with `winType=0x0000`.
+- Lines do not yet wrap: a 67-glyph message is 1764 px wide against
+  `maxWidth` 1527. This remains open under Task E.
+- The smoke tool initially produced empty transparent PNGs because the HDC
+  was still held when the image was saved; releasing the HDC before saving
+  fixes capture.
+
+### Inherited-variable audit
+
+- Steam usage of every engine-read common variable inherited by SGHD was
+  checked. Only W4422 conflicted.
+- W5120 = W5110 + 20 follows the priority pattern, while the engine names
+  W5110 `SW_MDL1ROTOY`. It is 3D-model-only and remains unchanged.
+
 ## Protocol (from `sghd-context.txt`)
 
 Addresses are in `_STARTUP_WIN.SCX`.
