@@ -1,10 +1,13 @@
 #include "watchdog.h"
 
+#include "impacto.h"
 #include "log.h"
 
 #include <atomic>
 #include <chrono>
+#if IMPACTO_HAVE_THREADS
 #include <thread>
+#endif
 
 namespace Impacto::Watchdog {
 namespace {
@@ -13,7 +16,9 @@ std::atomic<uint64_t> TickCounter = 0;
 std::atomic<uint32_t> ActivePhase = static_cast<uint32_t>(Phase::Idle);
 std::atomic<int64_t> PhaseEnteredMs = 0;
 std::atomic<bool> Running = false;
+#if IMPACTO_HAVE_THREADS
 std::thread WatchdogThread;
+#endif
 
 int64_t NowMs() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -21,6 +26,7 @@ int64_t NowMs() {
       .count();
 }
 
+#if IMPACTO_HAVE_THREADS
 void Run() {
   uint64_t lastTick = TickCounter.load();
   int64_t stalledSince = NowMs();
@@ -46,6 +52,7 @@ void Run() {
            (now - PhaseEnteredMs.load()) / 1000);
   }
 }
+#endif
 }  // namespace
 
 const char* PhaseName(Phase phase) {
@@ -64,17 +71,23 @@ const char* PhaseName(Phase phase) {
   return "Unknown";
 }
 
+// Without thread support (e.g. Emscripten without pthreads) the phase markers
+// stay as cheap stores and no watchdog thread runs.
 void Start() {
+#if IMPACTO_HAVE_THREADS
   if (Running.exchange(true)) return;
   PhaseEnteredMs.store(NowMs());
   TickCounter.store(0);
   ActivePhase.store(static_cast<uint32_t>(Phase::Idle));
   WatchdogThread = std::thread(Run);
+#endif
 }
 
 void Stop() {
+#if IMPACTO_HAVE_THREADS
   if (!Running.exchange(false)) return;
   if (WatchdogThread.joinable()) WatchdogThread.join();
+#endif
 }
 
 void Tick() { TickCounter.fetch_add(1, std::memory_order_relaxed); }

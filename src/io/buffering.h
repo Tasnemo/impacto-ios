@@ -53,6 +53,9 @@ class Buffering {
         BufferFill = 0;
         IoError err = stream->FillBuffer();
         if (err != IoError_OK) return err;
+        // A fill that produced nothing (e.g. a decompressor returning OK with
+        // zero output) would otherwise spin here forever on the main thread.
+        if (BufferFill <= 0) return read > 0 ? read : IoError_Eof;
       }
     }
     return read;
@@ -77,6 +80,7 @@ class Buffering {
     while (stream->Position < pos) {
       int64_t read = ReadBuffered(0, BufferSize);
       if (read < IoError_OK) return read;
+      if (read == 0) return IoError_Fail;  // no progress: never loop forever
     }
     return stream->SeekBuffered(pos);
   }

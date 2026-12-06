@@ -141,7 +141,17 @@ void OpenALAudioChannel::Update(float dt) {
 
       size_t firstFreeIndex =
           (FirstQueuedBufferIndex + queuedBuffers) % AudioBuffers.size();
-      if (!QueueBuffer(firstFreeIndex)) break;
+      if (!QueueBuffer(firstFreeIndex)) {
+        // The decoder gave nothing before the stated end: treat the stream
+        // as finished (non-looping: Duration = here, so playback drains and
+        // ends; looping: mark it failed) instead of retrying every frame.
+        if (Looping) {
+          Stream->DecodeError = true;
+        } else {
+          Stream->Duration = Stream->ReadPosition;
+        }
+        break;
+      }
     }
   }
 
