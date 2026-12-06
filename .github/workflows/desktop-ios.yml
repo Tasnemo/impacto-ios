@@ -171,13 +171,24 @@ jobs:
           fail() { echo "::error title=simulator::$*"; exit 1; }
           step() { echo "+ $*"; "$@" > "$OUT/step.log" 2>&1 || fail "$* -> exit $?: $(tail -c 600 "$OUT/step.log" | tr '\n' ' ')"; cat "$OUT/step.log"; }
           test -d "$APP" || fail "missing $APP: $(ls release/ci-release-ios-sim 2>&1 | tr '\n' ' ')"
-          # A fresh device by UDID: device names are ambiguous when several runtimes are installed.
-          RUNTIME=$(xcrun simctl list runtimes available -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="iOS"]; print(r[-1]["identifier"] if r else "")')
-          DEVTYPE=$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; d=[x["identifier"] for x in json.load(sys.stdin)["devicetypes"] if x["name"].startswith("iPhone") and "SE" not in x["name"]]; print(d[-1] if d else "")')
-          [ -n "$RUNTIME" ] && [ -n "$DEVTYPE" ] || fail "no iOS runtime/devicetype: runtime=$RUNTIME type=$DEVTYPE"
-          echo "runtime=$RUNTIME devicetype=$DEVTYPE"
-          DEVICE=$(xcrun simctl create impacto-ci "$DEVTYPE" "$RUNTIME") || fail "simctl create failed"
-          step xcrun simctl boot "$DEVICE"
+          # A preinstalled iPhone of the newest iOS runtime, by UDID: device names
+          # are ambiguous when several runtimes are installed.
+          xcrun simctl list devices available -j > "$OUT/devices.json" || fail "simctl list devices failed"
+          DEVICE=$(python3 - "$OUT/devices.json" <<'PY'
+          import json, re, sys
+          devs = json.load(open(sys.argv[1]))["devices"]
+          def ver(rt):
+              m = re.search(r"iOS-(\d+)-(\d+)", rt)
+              return (int(m.group(1)), int(m.group(2))) if m else None
+          for rt in sorted((r for r in devs if ver(r)), key=ver, reverse=True):
+              phones = [d for d in devs[rt] if d["name"].startswith("iPhone") and d.get("isAvailable", True)]
+              if phones:
+                  print(phones[0]["udid"]); print(f"{rt} {phones[0]['name']}", file=sys.stderr); break
+          PY
+          ) || true
+          [ -n "$DEVICE" ] || fail "no available iPhone simulator: $(python3 -c 'import json,sys; print(list(json.load(open(sys.argv[1]))["devices"]))' "$OUT/devices.json")"
+          echo "device=$DEVICE"
+          xcrun simctl boot "$DEVICE" 2>/dev/null || true   # may already be booted
           step xcrun simctl bootstatus "$DEVICE" -b
           step xcrun simctl install "$DEVICE" "$APP"
           # simctl forwards SIMCTL_CHILD_* variables (prefix stripped) to the app
