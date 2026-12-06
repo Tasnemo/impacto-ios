@@ -262,3 +262,43 @@ the next 63-glyph message began typing. Its reveal froze after ~4 glyphs; Enter 
   progress never advances), fix it with a safe fallback: never let a voice stall a reveal. Keep
   the heartbeat either way.
 - Synthetic tests only.
+
+## Task L (cxa): advance stall at MesMain. Owns `src/vm/inst_dialogue.cpp`, `src/text/dialoguepage.*`, `src/vm/vm.cpp` heartbeat, new `tests/compat/test_sghd_mesmain_advance.py`
+Real data, round 11 (build `e0a1fc1a`). The numbers, from the heartbeat (identical for 110 s+):
+- **State:**
+  - 23 messages advanced normally.
+  - Then a 35-glyph message is fully shown: typewriterProgress 1.000, fullyOpaque 1, the wait
+    icon visible on screen.
+  - Enter (WM_KEYDOWN/UP, which worked for the previous 23) no longer advances.
+- **Log just before the stall:**
+  - `Creating Vorbis stream`
+  - TextParser/`DialogueText page 0: glyphs=63 lines=2` (the *next* message was parsed)
+  - The heartbeat still reports page0 glyphsTotal=35 shown=35.
+  - voiced=1, voicePlaying=0, voiceState=0 (stopped), voicePosition 0, voiceDuration 0,
+    voiceSynced=1, auto=0, skip=0, animState=0.
+- **Threads:**
+  - Thread 26 (buf 3, group 5) is at `InstMesMain` (01:0D), wait=0.
+  - The main thread 24 (buf 0, group 1) is at `InstWait` (00:05).
+- **Same place in round 10 (old build):** the following 63-glyph voiced message began typing
+  and froze after ~4 glyphs.
+- **Questions to answer from the code:**
+  1. Why does a second AddString (63 glyphs) happen while the page still holds the 35-glyph
+     message?
+  2. What page state is MesMain looping on (add `pageState` and `AdvanceMethod` to the
+     heartbeat)?
+  3. Is the voice for the new message created but never played, e.g. a `MesSetID`/voice
+     channel start that never fires, and does something wait on it?
+- Fix what the code shows; keep numbers-only diagnostics.
+- **Never let a non-playing voice block the advance or the reveal.**
+- Synthetic tests only.
+
+## Task M (cxb): title artwork not visible on real data. Owns the same files as Task J
+Round 11 log: `TitleArt sheet=30 sprites=1 background=30 surface=4 alpha=0.031 mainMenu=false`
+(logged once, at the first frame of the fade). The press-start and title-menu screenshots show
+the game's first-scene backdrop with no title art; only a faint grey box sits near the top
+right.
+- Check the following:
+  - Does `SW_TITLEDISPCT` ever reach 32 (log alpha each time it changes, not only once)?
+  - Is the title drawn *under* the script's background layers (render order / layer)?
+  - Is the title drawn before the background loads and then covered?
+- Fix it so the title art is visible at full alpha when the menu is interactive.
