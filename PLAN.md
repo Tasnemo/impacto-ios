@@ -90,3 +90,23 @@ Facts only. No logs, screenshots, game text or machine details.
   text invisible) and `docs/handoff.md`. The owner's next action is round 7: run
   `tools/sghd_windows_smoke.ps1 -AdvanceSteps 3 -Screenshots` on the new CI build and report the
   `DialogueText page` log lines.
+
+## Task E (cxa): dialogue lines don't wrap on real data. Owns `src/text/**` line layout, `profiles/sghd/dialogue.lua`, and new `tests/compat/test_sghd_text_wrap*.py`
+Round 7 fixed invisible text (SGHD `SW_MESWIN0TYPE` now 3172; see `profiles/sghd/scriptvars.lua`).
+Text now draws, but long messages stay on one line and run past the right edge of the box. The
+real-data snapshot numbers (`DialogueText page` Debug line) show:
+- Message of 35 glyphs: `first=(222,768,18,48)` `bounds=(222,768,1426.1,273.0)`
+- Message of 67 glyphs: `first=(222,768,33,48)` `bounds=(222,768,1764.0,48.0)`. A single line
+  1764 px wide, while `modeWindow=(222,759)` `maxWidth=1527`.
+- Message of 30 glyphs: `bounds=(222,768,810,48)`
+- Glyph height is 48; the font is a SingleSheet 64x46 grid; `dialogue.lua` has `DefaultFontSize = 48`.
+
+Find why no line break happens when the next word would pass `MaxLineWidth`, and why the
+35-glyph message's bounds are 273 high. Look for:
+- word-boundary detection for SGHD's charset/encoding (space glyph id and which ids count as
+  breakable)
+- `MaxLineWidth` units (720p vs 1080p scaling, i.e. 1527 vs 1527 × 1.5)
+- line-break or linefeed opcodes in the SGHD text parser
+
+Fix it, and test with synthetic glyph sequences. Keep the Debug snapshot, and add the line count
+to it. No game data or text.
