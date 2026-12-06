@@ -202,15 +202,6 @@ uint32_t Renderer::MapSpriteSheet(SpriteSheet const& sheet) {
   return currentId;
 }
 
-glm::ivec2 Renderer::GetSpriteSheetDimensions(SpriteSheet const& sheet) {
-  GLint width = 0;
-  GLint height = 0;
-  glBindTexture(GL_TEXTURE_2D, UnwrapTextureId(sheet));
-  glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
-  glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &height);
-  return {width, height};
-}
-
 bool Renderer::LoadSurf(int surfId, int archiveId, int fileId) {
   auto path = Io::AssetPathKey{.MountId = static_cast<uint32_t>(archiveId),
                                .Id = static_cast<uint32_t>(fileId)};

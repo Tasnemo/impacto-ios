@@ -23,21 +23,22 @@ class SghdTitleArt(unittest.TestCase):
     def test_renderer_draws_static_art_and_logs_numeric_snapshot(self):
         text = RENDERER.read_text(encoding="utf-8")
         self.assertIn("SW_TITLEDISPCT", text)
-        self.assertIn("TitleArt sheet={} sprites={} background={} surface={} alpha={:.3f}", text)
-        self.assertIn("design=({}, {}) texture=({}, {}) drawOrder={}", text)
-        self.assertIn("LoggedArtworkAlpha", text)
+        self.assertNotIn("GetSpriteSheetDimensions", text)
+        self.assertNotIn("drawOrder", text)
+        self.assertNotIn("Renderer->DrawQuad(RectF(0", text)
         self.assertIn("system.mpk entry 30", text)
 
     def test_interactive_menu_forces_opaque_art_and_tracks_fade(self):
         text = RENDERER.read_text(encoding="utf-8")
         self.assertIn("float const alpha = InMainMenu", text)
         self.assertIn("? 1.0f", text)
-        self.assertIn("std::abs(LoggedArtworkAlpha - alpha)", text)
 
-    def test_title_clears_transparent_atlas_margins(self):
-        text = RENDERER.read_text(encoding="utf-8")
-        self.assertIn("TITLE_CHIP has transparent margins", text)
-        self.assertIn("glm::vec4(0.025f, 0.04f, 0.075f, 1.0f)", text)
+    def test_title_texture_load_is_instrumented(self):
+        text = (ROOT / "src/profile/sprites.cpp").read_text(encoding="utf-8")
+        for field in ("archive={}", "entry={}", "success={}", "fourcc=0x{:08x}",
+                      "decoded=({}, {})", "texture={}", "alphaCoverage={:.3f}",
+                      "meanAlpha={:.3f}"):
+            self.assertIn(field, text)
 
 
 if __name__ == "__main__":

@@ -32,7 +32,6 @@ class Renderer : public BaseRenderer {
   void EndFrame() override;
 
   uint32_t MapSpriteSheet(SpriteSheet const& sheet) override;
-  glm::ivec2 GetSpriteSheetDimensions(SpriteSheet const& sheet) override;
   bool LoadSurf(int surfId, int archiveId, int fileId) override;
   void UnloadSurf(int surfId) override;
   uint32_t SubmitTexture(TexFmt format, uint8_t* buffer, int width,

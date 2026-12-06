@@ -19,11 +19,17 @@ bool Texture::Load(Io::Stream* stream) {
   using namespace TexLoad;
 
   for (auto f : GetRegistry()) {
-    if (f(stream, this)) return true;
+    if (f(stream, this)) {
+      LoadSucceeded = true;
+      return true;
+    }
   }
 
   // no registry for this one, since it has no real magic - we must try it last
-  if (TextureIsPlain(stream)) return TextureLoadPlain(stream, this);
+  if (TextureIsPlain(stream)) {
+    LoadSucceeded = TextureLoadPlain(stream, this);
+    return LoadSucceeded;
+  }
 
   uint32_t magic = Io::ReadBE<uint32_t>(stream);
   ImpLog(LogLevel::Error, LogChannel::TextureLoad,

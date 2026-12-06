@@ -13,6 +13,8 @@ struct Texture {
   int Width = 0;
   int Height = 0;
   TexFmt Format = TexFmt_U8;
+  bool LoadSucceeded = false;
+  uint32_t SourceFourCC = 0;
   std::vector<uint8_t> Buffer;
 
   void Init(TexFmt format, int width, int height);

@@ -5,6 +5,8 @@
 #include "../renderer/renderer.h"
 #include "../texture/texture.h"
 #include <future>
+#include <algorithm>
+#include <utility>
 
 namespace Impacto {
 namespace Profile {
@@ -21,6 +23,40 @@ static Texture LoadTexture(Io::Stream* stream, std::string name) {
   delete stream;
 
   return texture;
+}
+
+static std::pair<double, double> SghdTitleAlphaStats(Texture const& texture) {
+  int const cropWidth = std::min(texture.Width, 1920);
+  int const cropHeight = std::min(texture.Height, 1080);
+  uint64_t alphaPixels = 0;
+  uint64_t alphaSum = 0;
+  uint64_t pixels = 0;
+  int const channels = texture.Format == TexFmt_RGBA ? 4
+                       : texture.Format == TexFmt_RGB ? 3
+                                                       : 1;
+  for (int y = 0; y < cropHeight; ++y) {
+    for (int x = 0; x < cropWidth; ++x) {
+      size_t const offset = (static_cast<size_t>(y) * texture.Width + x) * channels;
+      uint8_t const alpha = channels == 4 ? texture.Buffer[offset + 3] : 255;
+      alphaPixels += alpha > 0;
+      alphaSum += alpha;
+      pixels++;
+    }
+  }
+  return {pixels == 0 ? 0.0 : 100.0 * alphaPixels / pixels,
+          pixels == 0 ? 0.0 : static_cast<double>(alphaSum) / pixels};
+}
+
+static void LogSghdTitleTexture(Texture const& texture, Io::AssetPath const& path,
+                                uint32_t textureId, double coverage, double mean) {
+  if (path.Mount != "system" || path.Id != 30) return;
+  ImpLog(LogLevel::Debug, LogChannel::TextureLoad,
+         "SGHD TitleTexture archive={} entry={} success={} fourcc=0x{:08x} "
+         "format={} decoded=({}, {}) texture={} alphaCoverage={:.3f} "
+         "meanAlpha={:.3f}\n",
+         path.Mount, path.Id, texture.LoadSucceeded, texture.SourceFourCC,
+         static_cast<int>(texture.Format), texture.Width, texture.Height,
+         textureId, coverage, mean);
 }
 
 void LoadSpritesheets() {
@@ -57,7 +93,11 @@ void LoadSpritesheets() {
 
   for (auto& [name, future] : futures) {
     SpriteSheet& sheet = SpriteSheets[name];
-    sheet.Texture = future.get().Submit();
+    Texture texture = future.get();
+    auto const [coverage, mean] = SghdTitleAlphaStats(texture);
+    uint32_t const textureId = texture.Submit();
+    LogSghdTitleTexture(texture, sheet.Path, textureId, coverage, mean);
+    sheet.Texture = textureId;
   }
 
   Pop();
