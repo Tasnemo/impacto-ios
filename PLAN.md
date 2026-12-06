@@ -321,3 +321,35 @@ Round 12 (build `8f2be030`): the fade now works.
 - **Log once:** the sheet design size, the texture's real pixel size, and the frame's draw order
   index of the title vs the backgrounds (numbers only).
 - Fix it so the full 1920×1080 title art covers the screen at press start and in the menu.
+
+## Task N2 (cxb): redo Task N per review. Do not merge `6faa80e6` as-is; build on it in agent-b
+Review of `6faa80e6`:
+- **Remove `GetSpriteSheetDimensions`.** It calls `glBindTexture` mid-frame without a flush or
+  restore, which corrupts the batch. `glGetTexLevelParameteriv` is also missing on GLES 3.0
+  (iOS).
+- **Remove the dark backing quad.** It masks the bug.
+- **Remove the static `drawOrder` counter.** It is meaningless; the title is already the final
+  overlay (`src/game.cpp` ~763).
+
+The likely real cause is the art itself:
+- The Title sheet is 3072×1536 and the crop is (0,0,1920,1080), drawn full-screen and last at
+  alpha 1.
+- Yet only a ~100 px element near the top right is visible.
+- So either the texture bound for the Title sheet is not TITLE_CHIP.DDS decoded correctly, or
+  that region is transparent in what was uploaded.
+
+Instead:
+1. Where the sheet's texture is loaded (system.mpk entry 30: the DDS path, BC/DXT decode,
+   `Texture::Load` / `SubmitTexture`), log once and numbers only:
+   - archive and entry id
+   - load success
+   - the DDS FourCC/format
+   - decoded width × height
+   - the returned texture id
+   - the **alpha coverage** of the decoded pixels inside (0,0,1920,1080): the % of pixels with
+     alpha > 0, and the mean alpha
+
+   Cache width/height at load instead of querying GL.
+2. Check that `Sheet.Texture` for "Title" is the id returned by that load. Is it reloaded or
+   aliased by a later LoadSurf (surface 4)?
+3. Fix whatever the code shows: decode, sheet binding, or crop. Keep tests synthetic.
