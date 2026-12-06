@@ -15,7 +15,12 @@ param(
   [switch]$CloseAfter,
   [switch]$UseFocusInput,
   [ValidateRange(0, 100)][int]$AdvanceSteps = 0,
-  [ValidateRange(0, 3600)][double]$AdvanceIntervalSeconds = 1
+  [ValidateRange(0, 3600)][double]$AdvanceIntervalSeconds = 1,
+  # Capture (default): the full audio path runs, but OpenAL Soft writes the
+  # mixed output to audio.wav instead of the speakers; the report gets level,
+  # clipping and silence checks. Mute: no output at all. Speakers: as before.
+  # Only the impacto process started here is affected; no system setting changes.
+  [ValidateSet("Capture", "Mute", "Speakers")][string]$Audio = "Capture"
 )
 $ErrorActionPreference = "Stop"
 $EngineDir = (Resolve-Path -LiteralPath $EngineDir).Path
@@ -145,6 +150,93 @@ function Capture-Window([IntPtr]$window, [string]$path) {
   }
 }
 
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.IO;
+public static class SmokeWav {
+  // Levels of an OpenAL Soft wave-writer capture: 16-bit PCM or 32-bit float,
+  // plain or WAVE_FORMAT_EXTENSIBLE. Sizes come from the file length, so a
+  // capture still being written (header not finalised) is readable too.
+  public static Dictionary<string, object> Analyze(string path) {
+    var r = new Dictionary<string, object>();
+    using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+    using (var br = new BinaryReader(fs)) {
+      if (new string(br.ReadChars(4)) != "RIFF") throw new InvalidDataException("not RIFF");
+      br.ReadUInt32();
+      if (new string(br.ReadChars(4)) != "WAVE") throw new InvalidDataException("not WAVE");
+      int fmtTag = 0, channels = 0, rate = 0, bits = 0; long dataStart = -1;
+      while (fs.Position + 8 <= fs.Length) {
+        string id = new string(br.ReadChars(4)); uint size = br.ReadUInt32();
+        long next = fs.Position + size + (size & 1);
+        if (id == "fmt ") {
+          fmtTag = br.ReadUInt16(); channels = br.ReadUInt16(); rate = br.ReadInt32();
+          br.ReadInt32(); br.ReadUInt16(); bits = br.ReadUInt16();
+          if (fmtTag == 0xFFFE && size >= 40) { br.ReadBytes(8); fmtTag = br.ReadUInt16(); }
+        } else if (id == "data") { dataStart = fs.Position; break; }
+        fs.Position = next;
+      }
+      if (dataStart < 0 || channels == 0 || rate == 0) throw new InvalidDataException("no fmt/data chunk");
+      bool isFloat = fmtTag == 3;
+      if (!(isFloat && bits == 32) && !(fmtTag == 1 && bits == 16))
+        throw new InvalidDataException("unsupported sample format " + fmtTag + "/" + bits);
+      int bytesPer = bits / 8;
+      long frames = (fs.Length - dataStart) / (bytesPer * channels);
+      fs.Position = dataStart;
+      double peak = 0, sumSq = 0; long clipped = 0;
+      var chSq = new double[channels];
+      int win = Math.Max(1, rate / 10);          // 100 ms windows
+      double winSq = 0; int winN = 0; long winIdx = 0;
+      var silent = new List<string>(); long silentStart = -1;
+      const double SilentRms = 0.001;            // about -60 dBFS
+      var buf = new byte[bytesPer * channels * 4096];
+      long done = 0;
+      while (done < frames) {
+        int want = (int)Math.Min(4096, frames - done);
+        int got = fs.Read(buf, 0, want * bytesPer * channels) / (bytesPer * channels);
+        if (got <= 0) break;
+        for (int f = 0; f < got; f++) {
+          double frameSq = 0;
+          for (int c = 0; c < channels; c++) {
+            int o = (f * channels + c) * bytesPer;
+            double s = isFloat ? BitConverter.ToSingle(buf, o) : BitConverter.ToInt16(buf, o) / 32768.0;
+            double a = Math.Abs(s);
+            if (a > peak) peak = a;
+            if (a >= 0.999) clipped++;
+            sumSq += s * s; chSq[c] += s * s; frameSq += s * s;
+          }
+          winSq += frameSq / channels;
+          if (++winN == win) {
+            bool quiet = Math.Sqrt(winSq / winN) < SilentRms;
+            if (quiet && silentStart < 0) silentStart = winIdx;
+            if (!quiet && silentStart >= 0) { AddSilence(silent, silentStart, winIdx); silentStart = -1; }
+            winIdx++; winSq = 0; winN = 0;
+          }
+        }
+        done += got;
+      }
+      if (silentStart >= 0) AddSilence(silent, silentStart, winIdx);
+      long n = Math.Max(1, done * channels);
+      r["audio_wav_seconds"] = Math.Round((double)done / rate, 2);
+      r["audio_sample_rate"] = rate;
+      r["audio_channels"] = channels;
+      r["audio_format"] = isFloat ? "float32" : "pcm16";
+      r["audio_peak"] = Math.Round(peak, 4);
+      r["audio_rms"] = Math.Round(Math.Sqrt(sumSq / n), 5);
+      var per = new double[channels];
+      for (int c = 0; c < channels; c++) per[c] = Math.Round(Math.Sqrt(chSq[c] / Math.Max(1, done)), 5);
+      r["audio_channel_rms"] = per;
+      r["audio_clipped_samples"] = clipped;
+      r["audio_silences_over_2s"] = silent.ToArray();
+    }
+    return r;
+  }
+  static void AddSilence(List<string> list, long startWin, long endWin) {
+    if (endWin - startWin >= 20) list.Add(string.Format("{0:0.0}-{1:0.0}s", startWin / 10.0, endWin / 10.0));
+  }
+}
+'@
+
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $outdir = Join-Path $EngineDir ("smoke-local-" + $stamp)
 New-Item -ItemType Directory -Path $outdir | Out-Null
@@ -152,8 +244,27 @@ $logPath = Join-Path $outdir "impacto.log"
 $configPath = Join-Path $outdir "config.toml"
 $quote = [char]34
 $arguments = "-g sghd -uc $quote$configPath$quote -ll Debug -lf $quote$logPath$quote"
-Write-Host "Starting private Windows smoke test. Output: $outdir"
-$proc = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $EngineDir -PassThru
+$wavPath = Join-Path $outdir "audio.wav"
+$alsoftKeys = @("ALSOFT_CONF", "ALSOFT_DRIVERS")
+$alsoftSaved = @{}
+foreach ($k in $alsoftKeys) { $alsoftSaved[$k] = [Environment]::GetEnvironmentVariable($k, "Process") }
+if ($Audio -ne "Speakers") {
+  # OpenAL Soft (impacto's audio library) reads ALSOFT_CONF; ALSOFT_DRIVERS is a
+  # backstop. Set on this script's process only, inherited by the child below.
+  $iniPath = Join-Path $outdir "alsoft-smoke.ini"
+  $driver = if ($Audio -eq "Capture") { "wave" } else { "null" }
+  $ini = "[general]`r`ndrivers=$driver`r`n"
+  if ($Audio -eq "Capture") { $ini += "[wave]`r`nfile=" + ($wavPath -replace '\\', '/') + "`r`n" }
+  [IO.File]::WriteAllText($iniPath, $ini)
+  [Environment]::SetEnvironmentVariable("ALSOFT_CONF", $iniPath, "Process")
+  [Environment]::SetEnvironmentVariable("ALSOFT_DRIVERS", $driver, "Process")
+}
+Write-Host "Starting private Windows smoke test (audio: $Audio). Output: $outdir"
+try {
+  $proc = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $EngineDir -PassThru
+} finally {
+  foreach ($k in $alsoftKeys) { [Environment]::SetEnvironmentVariable($k, $alsoftSaved[$k], "Process") }
+}
 $timer = [System.Diagnostics.Stopwatch]::StartNew()
 try {
   $handle = Get-MainWindow $proc
@@ -193,6 +304,24 @@ try {
     "process_running_at_end" = !$proc.HasExited
     "exit_code_if_exited" = $(if ($proc.HasExited) { $proc.ExitCode } else { $null })
     "title_ready_seconds" = [math]::Round($titleReadySeconds, 3)
+    "audio_mode" = $Audio
+    "run_seconds" = [math]::Round($timer.Elapsed.TotalSeconds, 1)
+    "audio_device_errors" = ([regex]::Matches($log, "Could not create OpenAL device|Failed to create OpenAL context")).Count
+  }
+  if ($Audio -eq "Capture") {
+    # Finalise the capture first so the analysis covers the whole run.
+    if ($CloseAfter -and !$proc.HasExited) {
+      [void]$proc.CloseMainWindow()
+      if (!$proc.WaitForExit(3000)) { Stop-Process -Id $proc.Id -Force }
+      [void]$proc.WaitForExit(3000)
+    }
+    if (Test-Path -LiteralPath $wavPath) {
+      try {
+        foreach ($kv in [SmokeWav]::Analyze($wavPath).GetEnumerator()) { $report[$kv.Key] = $kv.Value }
+      } catch { $report["audio_capture_error"] = $_.Exception.Message }
+    } else {
+      $report["audio_capture_error"] = "no audio.wav: OpenAL Soft did not use the wave writer"
+    }
   }
   $report | ConvertTo-Json | Write-Host
   Write-Host "Private logs and screenshots (if enabled) stay in $outdir"
