@@ -165,7 +165,7 @@ public static class SmokeWav {
       if (new string(br.ReadChars(4)) != "RIFF") throw new InvalidDataException("not RIFF");
       br.ReadUInt32();
       if (new string(br.ReadChars(4)) != "WAVE") throw new InvalidDataException("not WAVE");
-      int fmtTag = 0, channels = 0, rate = 0, bits = 0; long dataStart = -1;
+      int fmtTag = 0, channels = 0, rate = 0, bits = 0; long dataStart = -1, dataBytes = 0;
       while (fs.Position + 8 <= fs.Length) {
         string id = new string(br.ReadChars(4)); uint size = br.ReadUInt32();
         long next = fs.Position + size + (size & 1);
@@ -173,7 +173,15 @@ public static class SmokeWav {
           fmtTag = br.ReadUInt16(); channels = br.ReadUInt16(); rate = br.ReadInt32();
           br.ReadInt32(); br.ReadUInt16(); bits = br.ReadUInt16();
           if (fmtTag == 0xFFFE && size >= 40) { br.ReadBytes(8); fmtTag = br.ReadUInt16(); }
-        } else if (id == "data") { dataStart = fs.Position; break; }
+        } else if (id == "data") {
+          dataStart = fs.Position;
+          // A finalised header gives the real size (so trailing LIST/fact
+          // chunks are not read as samples); 0 or an overrun means the
+          // writer is still running or was killed: use the bytes present.
+          long avail = fs.Length - dataStart;
+          dataBytes = (size == 0 || size > avail) ? avail : size;
+          break;
+        }
         fs.Position = next;
       }
       if (dataStart < 0 || channels == 0 || rate == 0) throw new InvalidDataException("no fmt/data chunk");
@@ -181,7 +189,7 @@ public static class SmokeWav {
       if (!(isFloat && bits == 32) && !(fmtTag == 1 && bits == 16))
         throw new InvalidDataException("unsupported sample format " + fmtTag + "/" + bits);
       int bytesPer = bits / 8;
-      long frames = (fs.Length - dataStart) / (bytesPer * channels);
+      long frames = dataBytes / (bytesPer * channels);
       fs.Position = dataStart;
       double peak = 0, sumSq = 0; long clipped = 0;
       var chSq = new double[channels];
@@ -309,7 +317,10 @@ try {
     "audio_device_errors" = ([regex]::Matches($log, "Could not create OpenAL device|Failed to create OpenAL context")).Count
   }
   if ($Audio -eq "Capture") {
-    # Finalise the capture first so the analysis covers the whole run.
+    # Finalise the capture first so the analysis covers the whole run. With
+    # -CloseAfter the game is closed here anyway; without it, the report says
+    # the capture is partial (the game keeps running and writing).
+    $report["audio_capture_complete"] = [bool]($CloseAfter -or $proc.HasExited)
     if ($CloseAfter -and !$proc.HasExited) {
       [void]$proc.CloseMainWindow()
       if (!$proc.WaitForExit(3000)) { Stop-Process -Id $proc.Id -Force }
