@@ -43,10 +43,23 @@ the documented fallback; saves remain variables-only because `SW_MAINTHDP`
 reads 0 while the story runs on thread 26. See
 [threads/07c-title-menu.md](threads/07c-title-menu.md#round-6-real-steam-data).
 
+## Windows round 7
+
+The inherited `SW_MESWIN0TYPE` value was the root cause of invisible
+dialogue text. SGHD now uses `SW_MESWIN0TYPE = 3172` with
+`SW_MESMODE0 = 3173`; real-data verification shows text drawing with
+`winType=0x0000`. Line wrapping remains open: a 67-glyph message is 1764 px
+against `maxWidth` 1527. The smoke capture path also releases its HDC before
+saving, avoiding empty transparent PNGs.
+
+Real-data rounds no longer require the owner to download anything. Claude
+fetches CI artifacts headlessly with a read-only token held in a user
+environment variable; the variable name, value, and other secret details are
+not documented here.
+
 ## Owner actions (in order of value)
-1. **Windows round 7:** run
-   `tools/sghd_windows_smoke.ps1 -AdvanceSteps 3 -Screenshots` on the new CI
-   build and report the `DialogueText page` log lines.
+1. **Fix dialogue wrapping (Task E).** The 67-glyph message is 1764 px wide
+   against `maxWidth` 1527.
 2. **First draw on the iPhone.** On a Mac with Xcode 16+
    ([ios-build.md](ios-build.md)): download the `impacto-ios-arm64-<sha>`
    artifact of the latest "iOS ARM64" run, re-sign it, and install it
