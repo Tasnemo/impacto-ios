@@ -27,8 +27,8 @@ load game data.
 
 ## Measurements
 
-Measured on the development Windows machine (HP OmniBook Ultra Laptop
-14-fd0xxx, AMD Ryzen AI 9 365 with Radeon 880M; MSYS2 UCRT64 `g++` 15.2.0,
+Measured on the development Windows laptop (x86-64, AMD Ryzen AI 9 365;
+MSYS2 UCRT64 `g++` 15.2.0,
 `-O3`, December 2026; one Squish decode per size):
 
 | Sheet | Decode time | RGBA output | Compressed input | Peak working set modeled by tool |
