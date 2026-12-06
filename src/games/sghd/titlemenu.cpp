@@ -134,10 +134,17 @@ void TitleMenu::Render() {
                           : glm::clamp(ScrWork[SW_TITLEDISPCT] / 32.0f,
                                        0.0f, 1.0f);
   size_t spritesDrawn = 0;
+  static uint64_t drawOrder = 0;
+  const uint64_t titleDrawOrder = ++drawOrder;
 
   // TITLE_CHIP.DDS region 0,0,1920,1080 is the real Steam backdrop:
   // grid, logo, ornamental gears and copyright are already embedded.
   if (PreviewBackgroundSprite) {
+    // TITLE_CHIP has transparent margins. Clear the previous story frame
+    // first, otherwise those margins expose the first-scene background and
+    // make the title appear to be missing.
+    Renderer->DrawQuad(RectF(0, 0, w, h),
+                       glm::vec4(0.025f, 0.04f, 0.075f, 1.0f));
     Renderer->DrawSprite(*PreviewBackgroundSprite, RectF(0, 0, w, h),
                          glm::vec4(1.0f, 1.0f, 1.0f, alpha));
     spritesDrawn++;
@@ -163,10 +170,17 @@ void TitleMenu::Render() {
     int const surfaceId = PreviewBackgroundSprite
                               ? static_cast<int>(PreviewBackgroundSprite->Sheet.Texture)
                               : -1;
+    glm::ivec2 const textureSize =
+        PreviewBackgroundSprite
+            ? Renderer->GetSpriteSheetDimensions(PreviewBackgroundSprite->Sheet)
+            : glm::ivec2{0, 0};
     ImpLog(LogLevel::Debug, LogChannel::Render,
            "TitleArt sheet={} sprites={} background={} surface={} alpha={:.3f} "
-           "mainMenu={}\n",
-           sheetId, spritesDrawn, sheetId, surfaceId, alpha, InMainMenu);
+           "mainMenu={} design=({}, {}) texture=({}, {}) drawOrder={}\n",
+           sheetId, spritesDrawn, sheetId, surfaceId, alpha, InMainMenu,
+           PreviewBackgroundSprite ? PreviewBackgroundSprite->Sheet.DesignWidth : 0,
+           PreviewBackgroundSprite ? PreviewBackgroundSprite->Sheet.DesignHeight : 0,
+           textureSize.x, textureSize.y, titleDrawOrder);
   };
 
   if (!InMainMenu) {

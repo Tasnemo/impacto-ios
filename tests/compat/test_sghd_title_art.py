@@ -24,6 +24,7 @@ class SghdTitleArt(unittest.TestCase):
         text = RENDERER.read_text(encoding="utf-8")
         self.assertIn("SW_TITLEDISPCT", text)
         self.assertIn("TitleArt sheet={} sprites={} background={} surface={} alpha={:.3f}", text)
+        self.assertIn("design=({}, {}) texture=({}, {}) drawOrder={}", text)
         self.assertIn("LoggedArtworkAlpha", text)
         self.assertIn("system.mpk entry 30", text)
 
@@ -32,6 +33,11 @@ class SghdTitleArt(unittest.TestCase):
         self.assertIn("float const alpha = InMainMenu", text)
         self.assertIn("? 1.0f", text)
         self.assertIn("std::abs(LoggedArtworkAlpha - alpha)", text)
+
+    def test_title_clears_transparent_atlas_margins(self):
+        text = RENDERER.read_text(encoding="utf-8")
+        self.assertIn("TITLE_CHIP has transparent margins", text)
+        self.assertIn("glm::vec4(0.025f, 0.04f, 0.075f, 1.0f)", text)
 
 
 if __name__ == "__main__":
