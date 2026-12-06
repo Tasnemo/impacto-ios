@@ -50,7 +50,7 @@ branch is chosen at the start of each thread and recorded in
 | 04 | Phase A: profile, opcodes, harness, save foundation (04A–04D) | Medium | **Done** (synthetic) | `sghd` VM runs synthetic SGHD scripts; save round trip |
 | 05 | Phase B: Steam evidence, profile ids, movie skip, Ogg audio (05A partial) | Medium | **Done** (synthetic + install listing) | profile matches the real install layout |
 | 06 | Phase B: census, font/LAY/1080p, plain dialogue box, phone catalogue + item bits, save format 2 (05B, 06A, 06B partial) | Medium | **Done** (synthetic + census) | real scripts decode; presentation constants from the install |
-| 07 | Phase B: representative Steam gameplay validation (07A–07D) | Medium | **Partial**: Round 7 reaches `SG00_01.SCX`; dialogue text is visible; wrapping remains open | real boot → wrapped dialogue → BG/sprites → voice/BGM on Windows, no desync or hang |
+| 07 | Phase B: representative Steam gameplay validation (07A–07D) | Medium | **Partial**: Rounds 8–10 reach `SG00_01.SCX`; dialogue text renders and wraps on real data; title artwork, mode 720 fallback, phone stubs and Bink 2 movies remain | real boot → BG/sprites → voice/BGM on Windows, no desync or hang |
 | 08 | Phase C: native iOS ARM64 build and app shell (08A–08C) | Medium | **Done** (CI-verified build; device launch owner-side) | iOS ARM64 build of impacto in GitHub Actions macOS; minimal SDL3 app artifact; signing documented |
 | 09 | Phase C: iOS rendering (09A–09B) | Medium | **Partial**: synthetic scene links into the device app; texture path measured; Metal cost documented; simulator launch parked; **draw not yet observed** (owner's phone) | existing GLES3 renderer (or decided fallback) draws a synthetic scene on device |
 | 10 | Phase C: iOS platform integration (10A–10C) | Medium | Pending | audio, touch/phone controls, Files import, saves, suspend/resume |
@@ -97,4 +97,6 @@ Details: [ios-transition.md](ios-transition.md).
   maps to `se.mpk`, mode 720 retains its fallback, and saves remain
   variables-only. The background-safe smoke tool supports `-AdvanceSteps`.
 - Thread 07d follow-up: Round 7 corrected the inherited SGHD message-window
-  variable, making dialogue text visible; line wrapping remains open.
+  variable, making dialogue text visible; Rounds 8–10 fixed and verified
+  word-boundary wrapping. The title artwork, mode 720 fallback, phone stubs
+  and Bink 2 movies remain known items.
