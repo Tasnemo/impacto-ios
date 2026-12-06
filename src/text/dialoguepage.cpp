@@ -19,6 +19,7 @@
 #include "../audio/audiostream.h"
 #include "../audio/audiosystem.h"
 #include "../audio/audiochannel.h"
+#include "../watchdog.h"
 
 namespace Impacto {
 using namespace Impacto::Profile::Dialogue;
@@ -113,16 +114,26 @@ void DialoguePage::PlayLine() {
   Typewriter.Start(AudioId.has_value());
   if (AudioId.has_value()) {
     Io::Stream* stream;
-    IoError err = Io::VfsOpen("voice", *AudioId, &stream);
+    IoError err;
+    {
+      Watchdog::PhaseScope phase(Watchdog::Phase::DialogueVoiceOpen);
+      err = Io::VfsOpen("voice", *AudioId, &stream);
+    }
 
     Audio::AudioStream* audioStream = nullptr;
     const bool playAudio = (err == IoError_OK && !GetFlag(SF_MESALLSKIP));
-    if (playAudio) audioStream = Audio::AudioStream::Create(stream);
+    if (playAudio) {
+      Watchdog::PhaseScope phase(Watchdog::Phase::DialogueAudioCreate);
+      audioStream = Audio::AudioStream::Create(stream);
+    }
 
     CurrentVoiceCharacterId = AnimationId;
     if (audioStream) {
-      Audio::Channels[Audio::AC_VOICE0]->Play(
-          std::unique_ptr<Audio::AudioStream>(audioStream), false, 0.0f);
+      {
+        Watchdog::PhaseScope phase(Watchdog::Phase::DialogueAudioPlay);
+        Audio::Channels[Audio::AC_VOICE0]->Play(
+            std::unique_ptr<Audio::AudioStream>(audioStream), false, 0.0f);
+      }
       const auto state = Audio::Channels[Audio::AC_VOICE0]->GetState();
       VoicePlaybackActive = state == Audio::ACS_Playing ||
                             state == Audio::ACS_FadingIn ||

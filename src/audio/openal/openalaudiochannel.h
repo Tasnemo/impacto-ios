@@ -45,7 +45,7 @@ class OpenALAudioChannel : public Audio::AudioChannel {
   void UpdateFade(float dt);
   void UnqueueBuffers(size_t amount);
   bool CanQueueBuffer();
-  void QueueBuffer(size_t bufferIndex);
+  bool QueueBuffer(size_t bufferIndex);
   void UpdatePlayback();
 };
 

@@ -51,6 +51,7 @@ set(Impacto_Src
     src/util.cpp
     src/workqueue.cpp
     src/game.cpp
+    src/watchdog.cpp
     src/mem.cpp
     src/modelviewer.cpp
     src/characterviewer.cpp

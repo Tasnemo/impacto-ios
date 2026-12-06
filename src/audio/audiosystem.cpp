@@ -5,6 +5,7 @@
 #include "../profile/scriptvars.h"
 #include "../profile/configsystem.h"
 #include "../text/dialoguepage.h"
+#include "../watchdog.h"
 
 #ifndef IMPACTO_DISABLE_OPENAL
 #include "openal/audiobackend.h"
@@ -271,6 +272,7 @@ void AudioUpdate(float dt) {
   }
 
   for (int i = 0; i < AC_Count; i++) {
+    Watchdog::PhaseScope phase(Watchdog::Phase::AudioChannelUpdate);
     Channels[i]->Update(dt);
   }
 }

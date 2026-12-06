@@ -1,6 +1,7 @@
 #include "openalaudiochannel.h"
 #include "../audiosystem.h"
 #include "../audiostream.h"
+#include "../../watchdog.h"
 
 namespace Impacto {
 namespace Audio {
@@ -140,7 +141,7 @@ void OpenALAudioChannel::Update(float dt) {
 
       size_t firstFreeIndex =
           (FirstQueuedBufferIndex + queuedBuffers) % AudioBuffers.size();
-      QueueBuffer(firstFreeIndex);
+      if (!QueueBuffer(firstFreeIndex)) break;
     }
   }
 
@@ -216,6 +217,7 @@ void OpenALAudioChannel::UnqueueBuffers(size_t amount) {
 }
 
 bool OpenALAudioChannel::CanQueueBuffer() {
+  if (!Stream || Stream->DecodeError) return false;
   ALint queuedBuffers;
   alGetSourcei(Source, AL_BUFFERS_QUEUED, &queuedBuffers);
 
@@ -224,7 +226,8 @@ bool OpenALAudioChannel::CanQueueBuffer() {
   return Looping || Stream->ReadPosition < Stream->Duration;
 }
 
-void OpenALAudioChannel::QueueBuffer(size_t bufferIndex) {
+bool OpenALAudioChannel::QueueBuffer(size_t bufferIndex) {
+  Watchdog::PhaseScope phase(Watchdog::Phase::AudioBufferFill);
   BufferStartPositions[bufferIndex] = Stream->ReadPosition;
 
   int maxSamples = AudioBufferSize / Stream->BytesPerSample();
@@ -247,11 +250,13 @@ void OpenALAudioChannel::QueueBuffer(size_t bufferIndex) {
   }
 
   ALuint buffer = AudioBuffers[bufferIndex];
+  if (samplesRead == 0) return false;
   ALenum format = ToALFormat(Stream->ChannelCount, Stream->BitDepth);
 
   alBufferData(buffer, format, HostBuffer.data(),
                samplesRead * Stream->BytesPerSample(), Stream->SampleRate);
   alSourceQueueBuffers(Source, 1, &buffer);
+  return true;
 }
 
 }  // namespace OpenAL

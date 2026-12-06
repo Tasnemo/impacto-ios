@@ -70,6 +70,7 @@
 #include "profile/ui/gamespecific.h"
 #include "profile/subtitle.h"
 #include "renderer/synthetic_scene.h"
+#include "watchdog.h"
 #include <cstdlib>
 
 namespace Impacto {
@@ -113,6 +114,7 @@ void Init() {
 #ifndef IMPACTO_DISABLE_IMGUI
   Overlay::Init();
 #endif
+  Watchdog::Start();
 }
 
 void InitGameProfile() {
@@ -215,6 +217,7 @@ void InitGameProfile() {
 }
 
 void Shutdown() {
+  Watchdog::Stop();
   if (+Profile::Game::GameFeatures & +GameFeature::Audio) {
     Audio::AudioShutdown();
   }
@@ -396,12 +399,14 @@ void UpdateSystem(float dt) {
       }
     }
 
+    Watchdog::PhaseScope phase(Watchdog::Phase::VmUpdate);
     Vm::Update(updateInterval);
   }
   UpdateSecondCounter -= updateInterval;
 }
 
 void Update(float dt) {
+  Watchdog::Tick();
   bool AudioDeviceChanged = false;
   bool AudioReopenSupported = false;
   if (Audio::Backend) {
@@ -424,6 +429,7 @@ void Update(float dt) {
 
   if (+Profile::Game::GameFeatures & +GameFeature::Audio) {
     if (AudioDeviceChanged) Audio::AudioReinit();
+    Watchdog::PhaseScope phase(Watchdog::Phase::AudioUpdate);
     Audio::AudioUpdate(dt);
   }
 
@@ -649,6 +655,7 @@ static void RenderMain() {
 }
 
 void Render() {
+  Watchdog::PhaseScope renderPhase(Watchdog::Phase::Render);
   Window->Update();
 
   Renderer->BeginFrame();
@@ -803,6 +810,7 @@ void Render() {
 
   Renderer->EndFrame();
 
+  Watchdog::PhaseScope swapPhase(Watchdog::Phase::WindowSwap);
   Window->Draw();
 }
 
