@@ -12,6 +12,9 @@ using namespace Profile::Dialogue;
 
 void TypewriterEffect::Start(const bool voiced) {
   Voiced = voiced;
+  VoiceSyncLatchedOff = false;
+  LastVoicePosition = -1.0f;
+  VoiceStalledSeconds = 0.0f;
   IsCancelled = false;
   CancelRequested = false;
   StartIn(true);
@@ -29,16 +32,34 @@ void TypewriterEffect::Update(float dt) {
   }
 
   if (Direction == AnimationDirection::In && !IsCancelled) {
-    const auto& voiceChannel = Audio::Channels[Audio::AC_VOICE0];
-    const auto* voiceStream = voiceChannel->GetStream();
-    const float voiceDuration = voiceChannel->DurationInSeconds();
-    const float voicePosition = voiceChannel->PositionInSeconds();
-    const float remainingAudioDuration = voiceDuration - voicePosition;
-    const bool voiceCanDriveReveal =
-        Voiced && Profile::ConfigSystem::SyncVoice &&
-        voiceChannel->GetState() == Audio::ACS_Playing &&
-        voiceStream != nullptr && !voiceStream->DecodeError &&
-        remainingAudioDuration > 0.0f;
+    // Seconds a "playing" voice may sit at the same position before the
+    // reveal stops following it for this message.
+    constexpr float VoiceStallTimeout = 2.0f;
+
+    bool voiceCanDriveReveal = false;
+    float remainingAudioDuration = 0.0f;
+    if (Voiced && Profile::ConfigSystem::SyncVoice && !VoiceSyncLatchedOff) {
+      const auto& voiceChannel = Audio::Channels[Audio::AC_VOICE0];
+      const auto* voiceStream = voiceChannel ? voiceChannel->GetStream() : nullptr;
+      if (voiceChannel && voiceStream != nullptr && !voiceStream->DecodeError &&
+          voiceChannel->GetState() == Audio::ACS_Playing) {
+        const float voicePosition = voiceChannel->PositionInSeconds();
+        remainingAudioDuration =
+            voiceChannel->DurationInSeconds() - voicePosition;
+
+        if (voicePosition > LastVoicePosition + 0.001f) {
+          LastVoicePosition = voicePosition;
+          VoiceStalledSeconds = 0.0f;
+        } else {
+          VoiceStalledSeconds += dt;
+        }
+        if (VoiceStalledSeconds >= VoiceStallTimeout) {
+          VoiceSyncLatchedOff = true;
+        } else {
+          voiceCanDriveReveal = remainingAudioDuration > 0.0f;
+        }
+      }
+    }
     if (voiceCanDriveReveal) {
       // Effectively progress at the constant pace such that the line ends
       // the moment the voice line ends

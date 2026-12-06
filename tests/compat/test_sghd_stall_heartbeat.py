@@ -30,6 +30,16 @@ class SghdStallHeartbeatTest(unittest.TestCase):
         self.assertIn("bool DecodeError", stream)
         self.assertIn("DecodeError = true", vorbis)
 
+    def test_frozen_voice_position_cannot_stall_reveal(self):
+        # Review: a channel that reports Playing but never advances must
+        # latch voice sync off; a missing channel must not be dereferenced.
+        tw = (ROOT / "src/text/typewritereffect.cpp").read_text()
+        self.assertIn("VoiceStallTimeout", tw)
+        self.assertIn("VoiceSyncLatchedOff = true", tw)
+        self.assertIn("voiceChannel ? voiceChannel->GetStream() : nullptr", tw)
+        start = tw[tw.index("void TypewriterEffect::Start"):]
+        self.assertIn("VoiceSyncLatchedOff = false", start[:start.index("}")])
+
 
 if __name__ == "__main__":
     unittest.main()

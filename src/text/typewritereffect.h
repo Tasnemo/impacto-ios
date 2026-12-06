@@ -38,6 +38,12 @@ struct TypewriterEffect : public Animation {
   std::set<size_t> ParallelStartGlyphs;
 
   bool Voiced = false;
+  // Voice sync is latched off for the rest of the message once the voice
+  // position stops advancing (a starved or never-started stream must not
+  // freeze the reveal).
+  bool VoiceSyncLatchedOff = false;
+  float LastVoicePosition = -1.0f;
+  float VoiceStalledSeconds = 0.0f;
 
   struct ParallelBlock {
     size_t Start;
