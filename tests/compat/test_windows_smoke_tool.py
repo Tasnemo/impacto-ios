@@ -30,6 +30,14 @@ class WindowsSmokeToolTests(unittest.TestCase):
         self.assertIn("AdvanceSteps", self.text)
         self.assertIn("AdvanceIntervalSeconds", self.text)
 
+    def test_real_data_input_fixes(self):
+        # Verified on real data (round 6): a key released in the same frame is
+        # never seen, and an Enter sent before the title fade-in ends is lost.
+        down = self.text.index("WM_KEYDOWN,")
+        up = self.text.index("WM_KEYUP,", down)
+        self.assertIn("Start-Sleep -Milliseconds 120", self.text[down:up])
+        self.assertIn("Send-EnterUntilLogMarker", self.text)
+
     def test_no_machine_specific_game_path_is_embedded(self):
         self.assertNotRegex(self.text, r"[A-Za-z]:\\Users\\|Program Files|SteamLibrary")
         self.assertIn("EngineDir", self.text)
