@@ -28,6 +28,7 @@ void TextParser::Reset() {
   ParallelStartGlyphs.clear();
 
   LastLineStart = 0;
+  LineCount = 0;
 
   FontSize = ModeInfo.TextGlyphSize.y;
 
@@ -195,8 +196,7 @@ void TextParser::ParseStringToken<STT_Character>(const StringToken& token) {
                   DialogueFont->BitmapEmWidth;
 
       // Line breaking
-      if (glyph.DestRect.Right() - ModeInfo.WindowPos.x >
-          ModeInfo.MaxLineWidth) {
+      if (CurrentX > ModeInfo.MaxLineWidth) {
         size_t breakCharacter = Glyphs.size() - 1;
         for (; breakCharacter > LastLineStart; breakCharacter--) {
           constexpr uint8_t dontBreakBeforeFlags =
@@ -218,6 +218,12 @@ void TextParser::ParseStringToken<STT_Character>(const StringToken& token) {
           }
         }
 
+        // Force progress for an unbroken word or missing charset flags.
+        if (breakCharacter == LastLineStart &&
+            Glyphs.size() > LastLineStart + 1) {
+          breakCharacter = Glyphs.size() - 1;
+        }
+
         FinishLine(breakCharacter);
 
         // Skip all leading whitespace on the new line
@@ -230,8 +236,10 @@ void TextParser::ParseStringToken<STT_Character>(const StringToken& token) {
 
         CurrentX = 0.0f;
         for (size_t i = breakCharacter; i < Glyphs.size(); i++) {
-          Glyphs[i].DestRect.X = ModeInfo.WindowPos.x + CurrentX;
-          CurrentX += Glyphs[i].DestRect.Width;
+          const float newX = ModeInfo.WindowPos.x + CurrentX;
+          Glyphs[i].Move({newX - Glyphs[i].Position.x, 0.0f});
+          CurrentX += DialogueFont->GetAdvanceWidth(Glyphs[i].CharId) *
+                      FontSize / DialogueFont->BitmapEmWidth;
         }
       }
 
@@ -369,6 +377,7 @@ void TextParser::FinishLine(const size_t nextLineStart, const bool force) {
   CurrentLineTopMargin = 0.0f;
 
   LastLineStart = nextLineStart;
+  if (!currentLine.empty()) LineCount++;
 }
 
 void TextParser::FinishName() {
@@ -561,6 +570,7 @@ void DialogueTextParser::ParseString(DialoguePage& page,
   page.AdvanceMethod = AdvanceMethod;
   page.CurrentLineTop = CurrentLineTop;
   page.CurrentLineTopMargin = CurrentLineTopMargin;
+  page.LineCount = LineCount;
 }
 
 void BacklogTextParser::ParseString(Vm::Sc3VmThread* string) {

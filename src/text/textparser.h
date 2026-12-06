@@ -47,6 +47,7 @@ class TextParser {
   TextModeInfo ModeInfo = TextModesInfo[0];
 
   size_t LastLineStart = 0;
+  size_t LineCount = 0;
 
   float FontSize = DefaultFontSize;
 

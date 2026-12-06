@@ -14,6 +14,7 @@ void TextPage::Clear() {
   Bounds = RectF{};
 
   CurrentLineTopMargin = 0.0f;
+  LineCount = 0;
 }
 
 void TextPage::Move(const glm::vec2 relativePos) {
