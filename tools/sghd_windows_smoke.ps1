@@ -9,10 +9,13 @@
 #>
 param(
   [Parameter(Mandatory=$true)][string]$EngineDir,
-  [int]$TitleWaitSeconds = 9,
+  [int]$TitleWaitSeconds = 30,
   [int]$GameplayWaitSeconds = 25,
   [switch]$Screenshots,
-  [switch]$CloseAfter
+  [switch]$CloseAfter,
+  [switch]$UseFocusInput,
+  [ValidateRange(0, 100)][int]$AdvanceSteps = 0,
+  [ValidateRange(0, 3600)][double]$AdvanceIntervalSeconds = 1
 )
 $ErrorActionPreference = "Stop"
 $EngineDir = (Resolve-Path -LiteralPath $EngineDir).Path
@@ -25,15 +28,25 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @'
 using System;
+using System.Drawing;
 using System.Runtime.InteropServices;
 public static class ImpactoWindow {
+  public const uint WM_KEYDOWN = 0x0100;
+  public const uint WM_KEYUP = 0x0101;
+  public const uint VK_RETURN = 0x0D;
   [StructLayout(LayoutKind.Sequential)]
   public struct Rect { public int Left, Top, Right, Bottom; }
+  [DllImport("user32.dll", SetLastError = true)] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll", SetLastError = true)] public static extern bool PostMessage(IntPtr hWnd, uint message, UIntPtr wParam, IntPtr lParam);
+  [DllImport("user32.dll", SetLastError = true)] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdcBlt, uint nFlags);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out Rect rect);
 }
 '@
+
+# Do this before resolving the game window rectangle or creating a bitmap.
+if (![ImpactoWindow]::SetProcessDPIAware()) { throw "Windows refused process DPI awareness" }
 
 function Get-MainWindow([System.Diagnostics.Process]$proc) {
   for ($i = 0; $i -lt 100; $i++) {
@@ -46,27 +59,82 @@ function Get-MainWindow([System.Diagnostics.Process]$proc) {
 }
 
 function Send-SafeEnter([IntPtr]$window) {
-  [void][ImpactoWindow]::SetForegroundWindow($window)
-  Start-Sleep -Milliseconds 200
-  if ([ImpactoWindow]::GetForegroundWindow() -ne $window) {
-    throw "Windows refused foreground focus: won't type into a different app"
+  if ($UseFocusInput) {
+    [void][ImpactoWindow]::SetForegroundWindow($window)
+    Start-Sleep -Milliseconds 200
+    if ([ImpactoWindow]::GetForegroundWindow() -ne $window) {
+      throw "Windows refused foreground focus: won't type into a different app"
+    }
+    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+    return
   }
-  [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+
+  # LPARAM: repeat count 1, scan code 0x1c, plus key-up transition bits.
+  $scanCode = [IntPtr]::new(0x001C0001)
+  $keyUp = [IntPtr]::new([int64]0xC01C0001)
+  if (![ImpactoWindow]::PostMessage($window, [ImpactoWindow]::WM_KEYDOWN,
+                                    [UIntPtr][ImpactoWindow]::VK_RETURN, $scanCode)) {
+    throw "PostMessage(WM_KEYDOWN) failed"
+  }
+  # Impacto samples key state once per frame: hold the key across a few
+  # frames or the press is released before any frame sees it.
+  Start-Sleep -Milliseconds 120
+  if (![ImpactoWindow]::PostMessage($window, [ImpactoWindow]::WM_KEYUP,
+                                    [UIntPtr][ImpactoWindow]::VK_RETURN, $keyUp)) {
+    throw "PostMessage(WM_KEYUP) failed"
+  }
+}
+
+function Read-Log([string]$path) {
+  if (Test-Path -LiteralPath $path) { return Get-Content -LiteralPath $path -Raw }
+  return ""
+}
+
+function Wait-ForLogMarker([string]$path, [string]$pattern,
+                           [System.Diagnostics.Stopwatch]$timer, [int]$timeoutSeconds,
+                           [string]$description) {
+  $deadline = $timer.Elapsed.TotalSeconds + $timeoutSeconds
+  while ($timer.Elapsed.TotalSeconds -lt $deadline) {
+    if ((Read-Log $path) -match $pattern) { return $timer.Elapsed.TotalSeconds }
+    Start-Sleep -Milliseconds 250
+  }
+  throw "Timed out waiting for $description"
+}
+
+# The title accepts input only after its fade-in, a moment after the
+# TitleMenu stub is logged, so a single early Enter is lost. Resend until the
+# log confirms the expected reaction (bounded by the timeout).
+function Send-EnterUntilLogMarker([IntPtr]$window, [string]$path, [string]$pattern,
+                                  [System.Diagnostics.Stopwatch]$timer, [int]$timeoutSeconds,
+                                  [string]$description) {
+  $deadline = $timer.Elapsed.TotalSeconds + $timeoutSeconds
+  while ($timer.Elapsed.TotalSeconds -lt $deadline) {
+    if ((Read-Log $path) -match $pattern) { return $timer.Elapsed.TotalSeconds }
+    Send-SafeEnter $window
+    $retryAt = [Math]::Min($deadline, $timer.Elapsed.TotalSeconds + 1.5)
+    while ($timer.Elapsed.TotalSeconds -lt $retryAt) {
+      if ((Read-Log $path) -match $pattern) { return $timer.Elapsed.TotalSeconds }
+      Start-Sleep -Milliseconds 250
+    }
+  }
+  throw "Timed out waiting for $description"
 }
 
 function Capture-Window([IntPtr]$window, [string]$path) {
   $rect = New-Object ImpactoWindow+Rect
-  if (![ImpactoWindow]::GetWindowRect($window, [ref]$rect)) { return }
+  if (![ImpactoWindow]::GetWindowRect($window, [ref]$rect)) { throw "GetWindowRect failed" }
   $width = $rect.Right - $rect.Left
   $height = $rect.Bottom - $rect.Top
-  if ($width -le 0 -or $height -le 0) { return }
-  $bitmap = New-Object System.Drawing.Bitmap($width, $height)
+  if ($width -le 0 -or $height -le 0) { throw "Impacto window has no drawable area" }
+  $bitmap = New-Object System.Drawing.Bitmap($width, $height,
+                                              [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
   $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+  $hdc = $graphics.GetHdc()
   try {
-    $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0,
-                             (New-Object System.Drawing.Size($width, $height)))
+    if (![ImpactoWindow]::PrintWindow($window, $hdc, 2)) { throw "PrintWindow failed" }
     $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
   } finally {
+    $graphics.ReleaseHdc($hdc)
     $graphics.Dispose()
     $bitmap.Dispose()
   }
@@ -81,18 +149,24 @@ $quote = [char]34
 $arguments = "-g sghd -uc $quote$configPath$quote -ll Debug -lf $quote$logPath$quote"
 Write-Host "Starting private Windows smoke test. Output: $outdir"
 $proc = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $EngineDir -PassThru
+$timer = [System.Diagnostics.Stopwatch]::StartNew()
 try {
   $handle = Get-MainWindow $proc
-  Start-Sleep -Seconds $TitleWaitSeconds
+  $titleReadySeconds = Wait-ForLogMarker $logPath `
+    "STUB instruction TitleMenu\(type: 1\)|TitleMenu: press start" $timer $TitleWaitSeconds "TitleMenu readiness"
   $proc.Refresh()
   if ($proc.HasExited) { throw "Impacto exited before title input" }
 
   if ($Screenshots) { Capture-Window $handle (Join-Path $outdir "01-press-enter.png") }
-  Send-SafeEnter $handle
-  Start-Sleep -Seconds 2
+  [void](Send-EnterUntilLogMarker $handle $logPath "TitleMenu: press start" $timer $TitleWaitSeconds "TitleMenu: press start")
   if ($Screenshots) { Capture-Window $handle (Join-Path $outdir "02-title-menu.png") }
-  Send-SafeEnter $handle
+  [void](Send-EnterUntilLogMarker $handle $logPath "TitleMenu: main menu choice" $timer $GameplayWaitSeconds "START selection")
   Start-Sleep -Seconds $GameplayWaitSeconds
+  for ($step = 1; $step -le $AdvanceSteps; $step++) {
+    Send-SafeEnter $handle
+    if ($Screenshots) { Capture-Window $handle (Join-Path $outdir ("04-step-{0:D2}.png" -f $step)) }
+    if ($step -lt $AdvanceSteps) { Start-Sleep -Seconds $AdvanceIntervalSeconds }
+  }
   $proc.Refresh()
   if (!$proc.HasExited -and $Screenshots) {
     Capture-Window $handle (Join-Path $outdir "03-gameplay.png")
@@ -111,6 +185,7 @@ try {
     "phone_stub_events" = ([regex]::Matches($log, "STUB instruction Phone")).Count
     "process_running_at_end" = !$proc.HasExited
     "exit_code_if_exited" = $(if ($proc.HasExited) { $proc.ExitCode } else { $null })
+    "title_ready_seconds" = [math]::Round($titleReadySeconds, 3)
   }
   $report | ConvertTo-Json | Write-Host
   Write-Host "Private logs and screenshots (if enabled) stay in $outdir"
@@ -119,7 +194,7 @@ try {
   }
 }
 finally {
-  if ($CloseAfter -and !$proc.HasExited) {
+  if ($CloseAfter -and $proc -and !$proc.HasExited) {
     [void]$proc.CloseMainWindow()
     if (!$proc.WaitForExit(3000)) { Stop-Process -Id $proc.Id -Force }
   }
