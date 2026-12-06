@@ -139,7 +139,10 @@ void TitleMenu::Render() {
                      82.0f, 0xF5F5EF);
   }
 
-  if (!ArtworkLogged) {
+  // Logged once per show, after everything is drawn, so `sprites` counts
+  // the menu chips too.
+  auto const logArtwork = [&]() {
+    if (ArtworkLogged) return;
     int const sheetId = PreviewBackgroundSprite
                             ? static_cast<int>(PreviewBackgroundSprite->Sheet.Path.Id)
                             : -1;
@@ -147,16 +150,18 @@ void TitleMenu::Render() {
                               ? static_cast<int>(PreviewBackgroundSprite->Sheet.Texture)
                               : -1;
     ImpLog(LogLevel::Debug, LogChannel::Render,
-           "TitleArt sheet={} sprites={} background={} surface={} alpha={:.3f}\n",
-           sheetId, spritesDrawn, sheetId, surfaceId, alpha);
+           "TitleArt sheet={} sprites={} background={} surface={} alpha={:.3f} "
+           "mainMenu={}\n",
+           sheetId, spritesDrawn, sheetId, surfaceId, alpha, InMainMenu);
     ArtworkLogged = true;
-  }
+  };
 
   if (!InMainMenu) {
     // Reference Steam screenshot: a small, muted prompt above the logo,
     // not a full-width dialog or a compatibility-preview banner.
     DrawFallbackText("Press Enter", {w * 0.508f, h * 0.586f},
                      35.0f, 0xB8A7A0);
+    logArtwork();
     return;
   }
 
@@ -204,6 +209,7 @@ void TitleMenu::Render() {
   // (Its original tiny controller icons are not yet mapped.)
   DrawFallbackText("SELECT    ENTER    BACK",
                     {w * 0.165f, h - 67.0f}, 20.0f, 0xFFFFFF);
+  logArtwork();
 }
 
 }  // namespace SGHD

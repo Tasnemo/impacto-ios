@@ -15,7 +15,8 @@ class SghdTitleArt(unittest.TestCase):
         sprites = SPRITES.read_text(encoding="utf-8")
         self.assertIn('PreviewBackgroundSprite = "SghdTitleBackground"', title)
         self.assertIn('Path = { Mount = "system", Id = 30 }', sprites)
-        self.assertIn('Bounds = { X = 0, Y = 0, Width = 1932, Height = 1125 }', title)
+        # 1:1 with the 1920x1080 viewport (review: the 1932x1125 region squashed it)
+        self.assertIn('Bounds = { X = 0, Y = 0, Width = 1920, Height = 1080 }', title)
         for name in ("Start", "Load", "Extra", "Config", "Help"):
             self.assertIn(f'"SghdTitleMenu{name}"', title)
 

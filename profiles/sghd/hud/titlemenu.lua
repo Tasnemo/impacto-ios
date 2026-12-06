@@ -59,11 +59,13 @@ root.Sprites["TitleMenuPressToStart"] = {
     Bounds = { X = 1656, Y = 1103, Width = 42, Height = 22 },
 };
 
--- Title background crop: opaque alpha region spans roughly
--- X=0 Y=0 W=1932 H=1125. Display at 1920x1080 for the game viewport.
+-- Title background crop: the opaque alpha region spans roughly
+-- X=0 Y=0 W=1932 H=1125, but the backdrop itself is the 1920x1080 frame at
+-- the origin; cropping exactly that keeps it 1:1 on the 1920x1080 viewport
+-- (drawing the larger region into 1920x1080 would squash it).
 root.Sprites["SghdTitleBackground"] = {
     Sheet = "Title",
-    Bounds = { X = 0, Y = 0, Width = 1932, Height = 1125 },
+    Bounds = { X = 0, Y = 0, Width = 1920, Height = 1080 },
 };
 
 -- The five menu labels are independent opaque regions in TITLE_CHIP.DDS.

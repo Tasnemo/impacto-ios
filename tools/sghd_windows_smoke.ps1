@@ -97,26 +97,50 @@ function Read-Log([string]$path) {
   return ""
 }
 
-function Get-ProgressSnapshot([string]$path) {
-  $log = Read-Log $path
+# Incremental: reads only the bytes appended since the last call (whole lines
+# only), so long runs do not re-parse the growing log every 250 ms.
+function Update-ProgressCounts($monitor) {
+  if (!(Test-Path -LiteralPath $monitor.path)) { return }
+  $stream = [System.IO.File]::Open($monitor.path, [System.IO.FileMode]::Open,
+    [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)
+  try {
+    if ($stream.Length -le $monitor.offset) { return }
+    [void]$stream.Seek($monitor.offset, [System.IO.SeekOrigin]::Begin)
+    $buffer = New-Object byte[] ($stream.Length - $monitor.offset)
+    $read = $stream.Read($buffer, 0, $buffer.Length)
+  } finally { $stream.Dispose() }
+  $lastNewline = [Array]::LastIndexOf($buffer, [byte]10, $read - 1)
+  if ($lastNewline -lt 0) { return }
+  $chunk = [System.Text.Encoding]::UTF8.GetString($buffer, 0, $lastNewline + 1)
+  $monitor.offset += $lastNewline + 1
+  $monitor.counts.loading += ([regex]::Matches($chunk, 'Loading script')).Count
+  $monitor.counts.dialogue += ([regex]::Matches($chunk, 'DialogueText page')).Count
+  $monitor.counts.vm += ([regex]::Matches($chunk, '(?m)^.*\[VM\].*$')).Count
+}
+
+function Get-ProgressSnapshot($monitor) {
+  Update-ProgressCounts $monitor
   [pscustomobject]@{
-    loading = ([regex]::Matches($log, 'Loading script')).Count
-    dialogue = ([regex]::Matches($log, 'DialogueText page')).Count
-    vm = ([regex]::Matches($log, '(?m)^.*\[VM\].*$')).Count
+    loading = $monitor.counts.loading
+    dialogue = $monitor.counts.dialogue
+    vm = $monitor.counts.vm
   }
 }
 
 function Start-ProgressMonitor([string]$path, [System.Diagnostics.Stopwatch]$timer) {
-  [pscustomobject]@{ path = $path; last = Get-ProgressSnapshot $path
+  $monitor = [pscustomobject]@{ path = $path; offset = [long]0
+    counts = [pscustomobject]@{ loading = 0; dialogue = 0; vm = 0 }; last = $null
     lastProgressSeconds = $timer.Elapsed.TotalSeconds; hangDetected = $false
     hangAfterSeconds = $null }
+  $monitor.last = Get-ProgressSnapshot $monitor
+  $monitor
 }
 
 function Wait-WithHangDetection($monitor, [System.Diagnostics.Stopwatch]$timer,
                                  [double]$seconds, [double]$hangSeconds) {
   $deadline = $timer.Elapsed.TotalSeconds + $seconds
   while ($timer.Elapsed.TotalSeconds -lt $deadline) {
-    $current = Get-ProgressSnapshot $monitor.path
+    $current = Get-ProgressSnapshot $monitor
     if (($current.loading -gt $monitor.last.loading) -or
         ($current.dialogue -gt $monitor.last.dialogue) -or
         ($current.vm -gt $monitor.last.vm)) {
@@ -332,9 +356,11 @@ try {
   if (!(Wait-WithHangDetection $monitor $timer $GameplayWaitSeconds $HangSeconds)) {
     Write-Warning "No script, dialogue, or VM progress for $($monitor.hangAfterSeconds) seconds; stopping advances"
   }
+  $stepsDone = 0
   for ($step = 1; $step -le $AdvanceSteps; $step++) {
     if ($monitor.hangDetected) { break }
     Send-SafeEnter $handle
+    $stepsDone = $step
     # Wait for the requested interval while watching for a stalled log.
     if (!(Wait-WithHangDetection $monitor $timer $AdvanceIntervalSeconds $HangSeconds)) {
       Write-Warning "No script, dialogue, or VM progress for $($monitor.hangAfterSeconds) seconds; stopping advances"
@@ -363,8 +389,11 @@ try {
   }
   $errorCounts = [ordered]@{}
   foreach ($line in ($log -split "`r?`n")) {
-    if ($line -match 'ERROR\s+(.+?)(?=\d)') {
+    # Log lines look like "ERROR: [time][Channel] message"; the class is the
+    # message up to its first digit, capped so it can never carry long text.
+    if ($line -match '^\s*(?:ERROR|FATAL)\b[^\[]*(?:\[[^\]]*\])*\s*([^\d]+)') {
       $class = $matches[1].Trim()
+      if ($class.Length -gt 80) { $class = $class.Substring(0, 80) }
       if (!$errorCounts.Contains($class)) { $errorCounts[$class] = 0 }
       $errorCounts[$class]++
     }
@@ -387,7 +416,7 @@ try {
     "error_counts" = $errorCounts
     "hang_detected" = [bool]$monitor.hangDetected
     "hang_after_seconds" = $monitor.hangAfterSeconds
-    "advance_steps_done" = $(if ($monitor.hangDetected) { [math]::Min($AdvanceSteps, $step - 1) } else { $AdvanceSteps })
+    "advance_steps_done" = $stepsDone
     "audio_mode" = $Audio
     "run_seconds" = [math]::Round($timer.Elapsed.TotalSeconds, 1)
     "audio_device_errors" = ([regex]::Matches($log, "Could not create OpenAL device|Failed to create OpenAL context")).Count
