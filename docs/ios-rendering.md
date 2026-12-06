@@ -10,9 +10,9 @@ compressed DXT1–DXT5 payload into a temporary buffer and calls
 There is no `glCompressedTexImage2D` path. Therefore GLES/iOS does not attempt
 to sample BC3, and no `IMPACTO_IOS`-specific decode branch is necessary.
 
-The standalone `impacto_bc3_benchmark` target exercises the existing BC3
-decoder (`src/texture/bcdecode.cpp`) with generated blocks and has a
-byte-for-byte self-test:
+The standalone `impacto_bc3_benchmark` target exercises the same vendored
+Squish decoder used by the DDS loader (`squish::DecompressImage` with
+`squish::kDxt5`) with generated blocks and has a byte-for-byte self-test:
 
 ```sh
 cmake -B <build-dir> -DIMPACTO_BUILD_BC3_BENCHMARK=ON   # opt-in, host builds only
@@ -27,14 +27,15 @@ load game data.
 
 ## Measurements
 
-Measured on the development Windows machine (MSYS2 UCRT64 `g++`, `-O3`,
-December 2026; one decode per size):
+Measured on the development Windows machine (HP OmniBook Ultra Laptop
+14-fd0xxx, AMD Ryzen AI 9 365 with Radeon 880M; MSYS2 UCRT64 `g++` 15.2.0,
+`-O3`, December 2026; one Squish decode per size):
 
 | Sheet | Decode time | RGBA output | Compressed input | Peak working set modeled by tool |
 |---|---:|---:|---:|---:|
-| 1024×1024 | 4.116 ms | 4.0 MiB | 1.0 MiB | 5.0 MiB |
-| 2048×2048 | 16.537 ms | 16.0 MiB | 4.0 MiB | 20.0 MiB |
-| 4096×4096 | 62.566 ms | 64.0 MiB | 16.0 MiB | 80.0 MiB |
+| 1024×1024 | 3.242 ms | 4.0 MiB | 1.0 MiB | 5.0 MiB |
+| 2048×2048 | 13.610 ms | 16.0 MiB | 4.0 MiB | 20.0 MiB |
+| 4096×4096 | 54.945 ms | 64.0 MiB | 16.0 MiB | 80.0 MiB |
 
 These are CPU measurements, not iPhone measurements; the macOS/iOS CI job is
 still required for device/simulator timing. The self-test passed before each

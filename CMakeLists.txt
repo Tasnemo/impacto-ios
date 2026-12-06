@@ -30,9 +30,9 @@ option(IMPACTO_BUILD_BC3_BENCHMARK "Build the asset-free BC3 decode benchmark" O
 if(IMPACTO_BUILD_BC3_BENCHMARK)
     add_executable(impacto_bc3_benchmark
         tools/bc3_decode_benchmark.cpp
-        src/texture/bcdecode.cpp
     )
     target_include_directories(impacto_bc3_benchmark PRIVATE src)
+    target_link_libraries(impacto_bc3_benchmark PRIVATE squish)
     set_property(TARGET impacto_bc3_benchmark PROPERTY CXX_STANDARD 20)
     set_property(TARGET impacto_bc3_benchmark PROPERTY CXX_SCAN_FOR_MODULES OFF)
 endif()

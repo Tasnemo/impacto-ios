@@ -5,7 +5,7 @@
 #include <cstring>
 #include <vector>
 
-#include "texture/bcdecode.h"
+#include <squish/squish.h>
 
 namespace {
 
@@ -36,10 +36,7 @@ bool SelfTest() {
   const uint8_t block[16] = {255, 0, 0, 0, 0, 0, 0, 0,
                              0x00, 0xF8, 0xE0, 0x07, 0, 0, 0, 0};
   std::vector<uint8_t> decoded(4 * 4 * 4, 0);
-  const int consumed = BcnDecode(decoded.data(), static_cast<int>(decoded.size()),
-                                  block, sizeof(block), 4, 4, 3,
-                                  BcnDecoderFormatRGBA, 0);
-  if (consumed != 16) return false;
+  squish::DecompressImage(decoded.data(), 4, 4, block, squish::kDxt5);
   for (int pixel = 0; pixel < 16; ++pixel) {
     const uint8_t expected[4] = {255, 0, 0, 255};
     if (std::memcmp(decoded.data() + pixel * 4, expected, 4) != 0)
@@ -52,10 +49,8 @@ void Measure(int size) {
   const auto compressed = MakeBc3Image(size, size);
   std::vector<uint8_t> rgba(static_cast<size_t>(size) * size * 4);
   const auto start = std::chrono::steady_clock::now();
-  const int consumed = BcnDecode(
-      rgba.data(), static_cast<int>(rgba.size()), compressed.data(),
-      static_cast<int>(compressed.size()), size, size, 3,
-      BcnDecoderFormatRGBA, 0);
+  squish::DecompressImage(rgba.data(), size, size, compressed.data(),
+                          squish::kDxt5);
   const auto elapsed = std::chrono::duration<double, std::milli>(
       std::chrono::steady_clock::now() - start);
   uint64_t checksum = 0;
@@ -66,7 +61,8 @@ void Measure(int size) {
               "checksum=%llu\n",
               size, size, elapsed.count(), rgbaBytes,
               static_cast<double>(rgbaBytes) / (1024.0 * 1024.0),
-              compressed.size(), rgbaBytes + compressed.size(), consumed,
+              compressed.size(), rgbaBytes + compressed.size(),
+              static_cast<int>(compressed.size()),
               static_cast<unsigned long long>(checksum));
 }
 
