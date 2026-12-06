@@ -27,7 +27,10 @@ concurrency:
 
 jobs:
   build:
-    runs-on: windows-2025
+    # windows-2025 moved to Visual Studio 18 (2026), whose preprocessor breaks
+    # dav1d at the pinned vcpkg baseline ("__has_include_next is not defined").
+    # windows-2022 keeps the VS 2022 toolchain this baseline was verified with.
+    runs-on: windows-2022
     timeout-minutes: 300
     env:
       VCPKG_COMMIT: 62159a45e18f3a9ac0548628dcaf74fcb60c6ff9

@@ -162,22 +162,43 @@ jobs:
         run: cmake --build --preset ci-release-ios-sim 2>&1 | tee ci-build-sim/logs/build.log
       - name: Boot simulator and run synthetic scene
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          OUT="$PWD/artifacts-sim"
           APP="release/ci-release-ios-sim/Impacto.app"
-          DEVICE="iPhone 16"
-          xcrun simctl boot "$DEVICE" 2>/dev/null || true
-          xcrun simctl bootstatus "$DEVICE" -b
-          xcrun simctl install "$DEVICE" "$APP"
+          BUNDLE=com.committeeofzero.impacto
+          # Every failure becomes a check annotation: job logs need admin rights,
+          # annotations do not.
+          fail() { echo "::error title=simulator::$*"; exit 1; }
+          step() { echo "+ $*"; "$@" > "$OUT/step.log" 2>&1 || fail "$* -> exit $?: $(tail -c 600 "$OUT/step.log" | tr '\n' ' ')"; cat "$OUT/step.log"; }
+          test -d "$APP" || fail "missing $APP: $(ls release/ci-release-ios-sim 2>&1 | tr '\n' ' ')"
+          # A fresh device by UDID: device names are ambiguous when several runtimes are installed.
+          RUNTIME=$(xcrun simctl list runtimes available -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="iOS"]; print(r[-1]["identifier"] if r else "")')
+          DEVTYPE=$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; d=[x["identifier"] for x in json.load(sys.stdin)["devicetypes"] if x["name"].startswith("iPhone") and "SE" not in x["name"]]; print(d[-1] if d else "")')
+          [ -n "$RUNTIME" ] && [ -n "$DEVTYPE" ] || fail "no iOS runtime/devicetype: runtime=$RUNTIME type=$DEVTYPE"
+          echo "runtime=$RUNTIME devicetype=$DEVTYPE"
+          DEVICE=$(xcrun simctl create impacto-ci "$DEVTYPE" "$RUNTIME") || fail "simctl create failed"
+          step xcrun simctl boot "$DEVICE"
+          step xcrun simctl bootstatus "$DEVICE" -b
+          step xcrun simctl install "$DEVICE" "$APP"
           # simctl forwards SIMCTL_CHILD_* variables (prefix stripped) to the app
-          SIMCTL_CHILD_IMPACTO_IOS_SYNTHETIC_SCENE=1 \
-            xcrun simctl launch "$DEVICE" com.committeeofzero.impacto
-          sleep 8
-          xcrun simctl io "$DEVICE" screenshot artifacts-sim/synthetic-scene.png
-          CONTAINER=$(xcrun simctl get_app_container "$DEVICE" com.committeeofzero.impacto data)
-          find "$CONTAINER" -name Impacto_Log.txt -print -exec cp {} artifacts-sim/Impacto_Log.txt \;
-          test -s artifacts-sim/Impacto_Log.txt
-          grep -q "IOS_SYNTHETIC_SCENE_SUCCESS" artifacts-sim/Impacto_Log.txt
+          SIMCTL_CHILD_IMPACTO_IOS_SYNTHETIC_SCENE=1 step xcrun simctl launch \
+            --stdout="$OUT/app-stdout.txt" --stderr="$OUT/app-stderr.txt" "$DEVICE" "$BUNDLE"
+          sleep 10
+          xcrun simctl io "$DEVICE" screenshot "$OUT/synthetic-scene.png" || echo "::warning::screenshot failed"
+          CONTAINER=$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE" data) || fail "no data container"
+          find "$CONTAINER" -name Impacto_Log.txt -exec cp {} "$OUT/Impacto_Log.txt" \;
+          xcrun simctl spawn "$DEVICE" log show --last 2m --style compact \
+            --predicate 'process == "impacto" OR process == "Impacto"' > "$OUT/system-log.txt" 2>&1 || true
+          find ~/Library/Logs/DiagnosticReports -newer "$APP" -iname '*impacto*' -exec cp {} "$OUT/" \; 2>/dev/null || true
+          if ! grep -q "IOS_SYNTHETIC_SCENE_SUCCESS" "$OUT/Impacto_Log.txt" "$OUT/app-stdout.txt" "$OUT/app-stderr.txt" 2>/dev/null; then
+            TAIL=$(cat "$OUT/Impacto_Log.txt" "$OUT/app-stderr.txt" "$OUT/app-stdout.txt" 2>/dev/null | tail -n 25 | tr '\n' ' ' | tail -c 1500)
+            CRASH=$(ls "$OUT"/*.ips "$OUT"/*.crash 2>/dev/null | head -n 1)
+            fail "no IOS_SYNTHETIC_SCENE_SUCCESS. crash_report=${CRASH:-none}. tail: ${TAIL:-<empty>}"
+          fi
+          grep -h "IOS_SYNTHETIC_SCENE" "$OUT/Impacto_Log.txt" "$OUT/app-stdout.txt" "$OUT/app-stderr.txt" 2>/dev/null \
+            | head -n 3 | while read -r l; do echo "::notice title=synthetic scene::$l"; done
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: impacto-ios-simulator-${{ github.sha }}
           path: |
