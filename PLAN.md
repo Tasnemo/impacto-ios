@@ -353,3 +353,38 @@ Instead:
 2. Check that `Sheet.Texture` for "Title" is the id returned by that load. Is it reloaded or
    aliased by a later LoadSurf (surface 4)?
 3. Fix whatever the code shows: decode, sheet binding, or crop. Keep tests synthetic.
+
+## Task P (cxa): engine main-loop freeze after a voice stream opens. Owns `src/audio/**`, `DialoguePage::PlayLine` in `src/text/dialoguepage.cpp`, a new `src/watchdog.*`, its hook in `src/game.cpp`, `CMakeLists.txt` source list, and new `tests/compat/test_engine_watchdog.py`
+Corrected real-data evidence (rounds 10 and 11; the round-11 heartbeat numbers came from an
+earlier quiet period and are not evidence):
+- **The freeze:** the whole game loop freezes. The log goes silent for 100 s+ with no
+  heartbeat, the window stops answering messages, and OpenAL keeps mixing BGM.
+- **The trigger:** it happens right after `Creating Vorbis stream` for the voice of a newly
+  parsed message (`DialogueText page 0: glyphs=63`).
+- **It's intermittent:** round 12 passed the same point.
+
+The work:
+1. **Watchdog thread.**
+   - A global atomic "phase" id plus a main-loop tick counter.
+   - A watchdog thread: if the tick counter does not move for 10 s, log ONE line
+     `Watchdog: main loop stalled seconds= phase= phaseEnteredAgo=`, then again only if the
+     phase changes. Numbers and phase names only; no text.
+   - Mark phases (cheap enum stores) around:
+     - VM update
+     - `DialoguePage::PlayLine`: voice `Io::VfsOpen`, `AudioStream::Create` (the Vorbis
+       `ov_open_callbacks`), `AudioChannel::Play` and its initial buffer fill/queue
+     - `Audio::AudioUpdate` / each channel's update
+     - render / `Window->Swap`
+   - The watchdog must be joinable and stop on shutdown.
+2. **Read the code paths above** for anything that can block or spin forever on the main
+   thread:
+   - a read loop that gets 0 bytes without EOF
+   - an `ov_read` loop for a stream with Duration 0
+   - a seek callback that never advances
+   - OpenAL buffer queue/unqueue waits (`alGetSourcei` processed-buffers loops)
+   - a mutex shared with the OpenAL/streaming thread
+   
+   Fix whatever the code clearly shows, with a bounded loop or a fail-open path, and keep the
+   watchdog regardless.
+3. Synthetic tests only: the static presence of the watchdog and its phases, and any bounded
+   loop you add.
