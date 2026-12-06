@@ -102,6 +102,9 @@ jobs:
           BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" 2>&1 || true)
           [ "$BUNDLE_ID" = "com.committeeofzero.impacto" ] || {
             echo "::error title=bundle id::device app CFBundleIdentifier is '$BUNDLE_ID'. plist: $(head -c 1500 ci-build/logs/plist-dump.log | tr '\n' ' ')"; exit 1; }
+          PLATFORM=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$APP/Info.plist" 2>&1 || true)
+          [ "$PLATFORM" = "iPhoneOS" ] || {
+            echo "::error title=bundle platform::device app declares platform '$PLATFORM', expected iPhoneOS"; exit 1; }
           lipo -info "$APP/Impacto" | tee ci-build/logs/lipo.log
           lipo -info "$APP/Impacto" | grep -q "arm64" || { echo "not an arm64 binary"; exit 1; }
           xcrun vtool -show-build "$APP/Impacto" | tee ci-build/logs/vtool.log
@@ -179,6 +182,8 @@ jobs:
           if [ "$BUNDLE_ID" != "$BUNDLE" ]; then
             fail "bad CFBundleIdentifier '$BUNDLE_ID'. ls: $(ls -la "$APP" 2>&1 | head -n 25 | tr '\n' ' ') plist: $(plutil -p "$APP/Info.plist" 2>&1 | head -n 40 | tr '\n' ' ')"
           fi
+          PLATFORM=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$APP/Info.plist" 2>&1) || PLATFORM=""
+          [ "$PLATFORM" = "iPhoneSimulator" ] || fail "simulator bundle declares platform '$PLATFORM', expected iPhoneSimulator"
           # A preinstalled iPhone of the newest iOS runtime, by UDID: device names
           # are ambiguous when several runtimes are installed.
           xcrun simctl list devices available -j > "$OUT/devices.json" || fail "simctl list devices failed"

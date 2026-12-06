@@ -39,7 +39,13 @@ class IosSimulatorConfig(unittest.TestCase):
 
     def test_cmake_keeps_ios_guard_and_simulator_bundle_support(self):
         self.assertIn("set(IMPACTO_IOS ON)", CMAKE)
-        self.assertIn("CMAKE_OSX_SYSROOT MATCHES \"simulator\"", CMAKE)
+        # CMake resolves the SDK name to .../iPhoneSimulator.sdk: the platform
+        # check must be case-insensitive or the simulator bundle claims iPhoneOS.
+        self.assertIn("string(TOLOWER \"${CMAKE_OSX_SYSROOT};${_CMAKE_OSX_SYSROOT_PATH}\"", CMAKE)
+        self.assertIn("MATCHES \"iphonesimulator\"", CMAKE)
+        self.assertNotIn("CMAKE_OSX_SYSROOT MATCHES \"simulator\"", CMAKE)
+        # the installed simulator bundle is sealed ad hoc after assets are copied
+        self.assertIn("codesign --force --sign - --timestamp=none", CMAKE)
         self.assertIn("src/renderer/synthetic_scene.cpp", CMAKE)
 
     def test_workflow_builds_launches_and_checks_the_scene(self):
