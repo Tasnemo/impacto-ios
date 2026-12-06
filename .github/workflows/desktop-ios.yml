@@ -166,6 +166,20 @@ jobs:
         run: cmake --preset ci-release-ios-sim 2>&1 | tee ci-build-sim/logs/configure.log
       - name: Build and install simulator app
         run: cmake --build --preset ci-release-ios-sim 2>&1 | tee ci-build-sim/logs/build.log
+      # same as the device job: annotations are readable without admin rights
+      - name: Report simulator build failure as check annotations
+        if: failure()
+        run: |
+          set +e
+          log=ci-build-sim/logs/build.log
+          [ -f "$log" ] || log=ci-build-sim/logs/configure.log
+          hits=$(grep -aE "error:|CMake Error|ninja: error|FATAL|codesign" "$log" | head -n 10)
+          [ -n "$hits" ] || hits=$(tail -n 10 "$log")
+          while IFS= read -r line; do
+            line=${line//::/:}
+            line=${line//%/%25}
+            echo "::error title=sim ${log##*/}::${line:0:900}"
+          done <<< "$hits"
       - name: Boot simulator and run synthetic scene
         run: |
           set -uo pipefail

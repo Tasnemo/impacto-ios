@@ -1604,13 +1604,19 @@ elseif(IMPACTO_IOS)
         # after every asset is in place, as Xcode's "Sign to Run Locally" does.
         # Device builds stay unsigned: the owner re-signs them (docs/ios-build.md).
         install(CODE [[
+            set(impacto_app "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/Impacto.app")
+            # stray extended attributes make codesign refuse the bundle
+            execute_process(COMMAND xattr -cr "${impacto_app}")
             execute_process(
-                COMMAND codesign --force --sign - --timestamp=none
-                        "${CMAKE_INSTALL_PREFIX}/Impacto.app"
-                RESULT_VARIABLE impacto_codesign_result)
+                COMMAND codesign --force --sign - --timestamp=none "${impacto_app}"
+                RESULT_VARIABLE impacto_codesign_result
+                OUTPUT_VARIABLE impacto_codesign_out
+                ERROR_VARIABLE impacto_codesign_out)
             if (NOT impacto_codesign_result EQUAL 0)
-                message(FATAL_ERROR "ad-hoc codesign of Impacto.app failed")
+                string(REPLACE "\n" " | " impacto_codesign_out "${impacto_codesign_out}")
+                message(FATAL_ERROR "FATAL codesign of ${impacto_app} failed (${impacto_codesign_result}): ${impacto_codesign_out}")
             endif ()
+            message(STATUS "ad-hoc sealed ${impacto_app}")
         ]])
     endif ()
 elseif(APPLE)
