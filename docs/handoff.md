@@ -1,125 +1,83 @@
 # Project Handoff
 
 ## Current Milestone
-Thread 08 — native iOS ARM64 build and minimal app shell (Medium), branch
-`phase-04-ios-build`. The existing C++ engine now has an iOS build path:
-static `arm64-ios` vcpkg triplet, iOS-only dependency manifest,
-`ci-release-ios` CMake preset, UIKit bundle packaging and a `macos-15`
-workflow that builds, bundle-checks and uploads the unsigned `Impacto.app`.
-Audio, video, subtitles, Vulkan and touch mapping stay off for this build.
-Report: [threads/08-ios-build.md](threads/08-ios-build.md). Build, artifact
-and signing details: [ios-build.md](ios-build.md).
-Previous milestone: Thread 07c title menu
-([threads/07c-title-menu.md](threads/07c-title-menu.md)).
-Next major milestone: **Thread 09 — iOS rendering (Medium)**.
+Thread 09, iOS rendering (Medium), branch `thread-09-ios-rendering` (from
+`phase-04-ios-build`). **Partially met:** an asset-free GLES synthetic scene
+links into the arm64 device app. The DXT5 texture path was traced and measured,
+and the cost of a Metal fallback is documented. The scene has **not been seen
+drawing**: the simulator launch is parked and no phone run has happened yet.
+Report: [threads/09-ios-rendering.md](threads/09-ios-rendering.md). Texture
+and renderer details: [ios-rendering.md](ios-rendering.md).
+Previous milestone: Thread 08 native iOS build
+([threads/08-ios-build.md](threads/08-ios-build.md)).
 
 ## Repository State
-- `Tasnemo/impacto-ios`; `master` = Thread 07b head (`4eabb721`); Threads
-  04–08 on `phase-04-ios-build`, branched from `phase-03-sghd-implementation`
-  (`dd20ec31`, includes the merged Thread 07c title menu and the Steam
-  background-control fix). Thread 07c/08 are **not merged into `master`**.
-- New in Thread 08: `triplets/arm64-ios.cmake`, `ios/vcpkg.json`,
-  `ios/Info.plist.in`, `.github/workflows/desktop-ios.yml`,
-  `tests/compat/test_ios_build_config.py`, `docs/ios-build.md`.
-- No commercial assets, script dumps, private reports, logs, screenshots,
-  certificates or secrets are committed.
-
-## Completed Work (Thread 08)
-- Toolchain/dependencies: device triplet (static, `iphoneos`, iOS 15.0) and
-  a manifest without ffmpeg/avcpp/libass/OpenAL/Vulkan (vcpkg installs every
-  manifest entry regardless of CMake options, so a separate manifest was
-  needed).
-- CMake: `IMPACTO_IOS` detection before `project()`; the macOS deployment
-  default no longer overrides an explicitly set target; `OpenGLES` framework
-  instead of `FindOpenGL`; `IMPACTO_DISABLE_{FFMPEG,OPENAL,LIBASS,VULKAN}`;
-  flat bundle with generated `ios/Info.plist`, assets copied to the `.app`
-  root on build and installed inside the bundle only.
-- Engine: no new Objective-C++. `src/main.cpp`'s existing
-  `SDL_GetBasePath()` working-directory change is correct for a flat bundle;
-  the iOS-specific code is full-screen handling, `Borderless` default display
-  mode, native-GLES-only context creation and a GLES 3.0 request (Apple's
-  driver rejects 3.2).
-- CI: `desktop-ios.yml` (macos-15) — unit tests, configure/build/install,
-  bundle checks (`lipo`, `vtool -show-build` platform IOS, `plutil -lint`),
-  unsigned zip artifact + SHA-256, diagnostics on failure.
-- Signing/sideloading documented; no repository secrets, no certificates.
+- `Tasnemo/impacto-ios`. `master` = Thread 07b head. Threads 07c and 08 are on
+  `phase-04-ios-build`, Thread 09 on `thread-09-ios-rendering`. None of them is merged
+  into `master`.
+- New in Thread 09: `src/renderer/synthetic_scene.{h,cpp}`,
+  `triplets/arm64-ios-simulator.cmake`, the `ci-release-ios-sim` preset,
+  `tools/bc3_decode_benchmark.cpp` (opt-in), `docs/ios-rendering.md`, and two
+  `tests/compat` files.
+- CI: Windows is pinned to `windows-2022`, because `windows-2025`'s VS 18 breaks
+  dav1d at the vcpkg baseline. Desktop workflows also run on this branch. The iOS
+  `simulator` job has `continue-on-error: true` while it is parked.
+- No commercial assets, dumps, certificates or secrets are committed.
 
 ## Verification
-- `python3 -m unittest discover -s tests/compat` → 178 tests OK
-  (37 runtime probes skipped: no engine binary built in this orb).
-  30 of them are the new asset-free iOS build-configuration tests.
-- `cmake --list-presets` (CMake 3.31.10) lists `ci-release-ios` for
-  configure and build; `.github/workflows/desktop-ios.yml` parses as YAML.
-- `clang-format --dry-run --Werror` clean on
-  `src/renderer/opengl/window.cpp`, `src/renderer/window.cpp`,
-  `src/renderer/window.h`.
-- CI: see "CI" below.
+- `python -m unittest discover -s tests/compat`: 191 tests OK (38 runtime
+  probes skipped).
+- CI on the Thread 09 head: Desktop Linux ✅, Desktop Windows ✅, iOS device
+  build ✅ (bundle identifier and platform now asserted). iOS simulator: builds;
+  sealing/installing the bundle fails (parked, see report).
+- squish DXT5 decode on an x86-64 laptop: 3.2 / 13.6 / 54.9 ms for
+  1024² / 2048² / 4096². iPhone timing is not measured.
 
-## Status split
-- **CI-verified:** the iOS build configuration and the unsigned arm64 device
-  app bundle (see "CI").
-- **Not verified:** app launch (simulator or device), signing, installation,
-  rendering, audio, input, game data. Those are Threads 09–11 and the
-  owner's side-loading step.
-- **Missing on purpose (this build):** audio (needs FFmpeg or a split
-  `ffmpegaudioplayer`), video, ASS subtitles, Vulkan/Metal, touch mapping,
-  game-data import, app icon/launch artwork.
-
-## Blocker — owner action: install and first launch (optional, short)
-On a Mac with Xcode 16+ (see [ios-build.md](ios-build.md)):
-1. Download the `impacto-ios-arm64-<sha>` artifact of the latest green
-   "iOS ARM64" run, unzip, and sign/install it (Sideloadly/AltStore or
-   `codesign` + `xcrun devicectl device install app`). Bundle identifier:
-   `com.committeeofzero.impacto` unless overridden at configure time.
-2. Launch it once on the iPhone. Expected: the asset-free launcher (empty
-   game list) and no crash. Report one line on what is visible.
-3. Retrieve `Application Support/Committee of Zero/Impacto/Impacto_Log.txt`
-   from the app container (Xcode → Devices → Download Container) and share
-   the last ~40 lines privately if it did not start.
-No game data is needed for this step; importing STEINS;GATE is Thread 10C/11A.
+## Owner actions (in order of value)
+1. **Windows round 6** (still the open Thread 07 gate): press start and START
+   on the real title, then report whether the first dialogue line is reached
+   and the TITLE_CHIP region names. See
+   [threads/07c-title-menu.md](threads/07c-title-menu.md).
+2. **First draw on the iPhone.** On a Mac with Xcode 16+
+   ([ios-build.md](ios-build.md)): download the `impacto-ios-arm64-<sha>`
+   artifact of the latest "iOS ARM64" run, re-sign it, and install it
+   (`codesign` + `xcrun devicectl device install app`, or Sideloadly/AltStore).
+   Launch it once normally: expected result is the asset-free launcher and no crash.
+   Then launch it with the environment variable `IMPACTO_IOS_SYNTHETIC_SCENE=1`,
+   for example `xcrun devicectl device process launch --environment-variables
+   '{"IMPACTO_IOS_SYNTHETIC_SCENE":"1"}' <device> com.committeeofzero.impacto`.
+   Expected result: a dark blue screen with red, green and blue boxes and a small
+   checkerboard. Share a screenshot and the `IOS_SYNTHETIC_SCENE_*` lines from
+   `Application Support/Committee of Zero/Impacto/Impacto_Log.txt`
+   (Xcode → Devices → Download Container).
+No game data is needed for step 2.
 
 ## Architectural Decisions
-ADR-007…010 unchanged. Thread 07: desktop is test infrastructure; inherited
-UI from other titles is removed rather than scaled. Thread 07b: an SGHD
-instruction whose engine UI does not exist yet must never wait for it.
-Thread 07c: SGHD script variables follow the common layout where the scripts
-prove it; engine menus report decisions through the scripts' own flags.
-Thread 08: the iOS port reuses the C++ engine, SDL3's UIKit shell and the
-existing GLES-capable OpenGL renderer; the first iOS build disables what it
-cannot link instead of porting it, and each disabled subsystem returns in its
-own thread. Flat iOS bundle, assets at the `.app` root, `IMPACTO_IOS` guards
-only where a platform difference actually exists.
+ADR-007…010 unchanged. Threads 07–08 are as recorded in their reports. Thread 09:
+- Keep CPU DXT5 decoding (squish) on iOS for now.
+- Before writing any Metal backend, try the existing Vulkan renderer on MoltenVK.
+- Keep textures compressed on the GPU (BC if the device supports it, otherwise ASTC),
+  decided from iPhone measurements.
+- Simulator CI is evidence, not a gate.
 
 ## Next Thread
-Thread 09 — iOS rendering (Medium; High only if GLES proves unusable on
-device). Gate: the existing GLES3 renderer draws a synthetic scene on device
-(or the fallback is decided). Start from `phase-04-ios-build`. Inputs:
-[ios-transition.md](ios-transition.md), [ios-build.md](ios-build.md).
-Also open, in parallel: applying Windows round 6 (title pass, TITLE_CHIP
-region names) — [threads/07c-title-menu.md](threads/07c-title-menu.md);
-phone UI stays a separate High task.
+Thread 09B/10 (Medium): the Apple-silicon renderer and texture path. Its inputs are
+the owner's iPhone results from step 2 and [ios-rendering.md](ios-rendering.md).
+In parallel, a short follow-up applies Windows round 6 once it is reported. Optionally,
+un-park the simulator: annotate codesign's full error first.
 
 ### Continuation prompt
-> Read `workme.md` (sections 4, 16), `docs/handoff.md`,
-> `docs/roadmap.md`, `docs/ios-build.md` and
-> `docs/threads/08-ios-build.md`. Start from `phase-04-ios-build` (create a
-> new branch and record it in the handoff). Goal: get the existing GLES3
-> renderer to draw an asset-free synthetic scene in the iOS build (simulator
-> if possible on the macOS runner, otherwise the device path plus CPU-side
-> checks), measure the DXT5→RGBA CPU decode path, and document what a Metal
-> fallback would cost. Keep Linux/Windows CI and `tests/compat` green. No
-> Metal rewrite without a demonstrated blocker. Commit, push, update handoff.
-
-## Orb state is disposable
-This orb had no Docker access and no engine build; only Python and a pip
-CMake/Ninja/clang-format install in `/tmp/cmaketools`. Nothing committed.
-Build per [desktop-build.md](desktop-build.md) (Linux) or
-[ios-build.md](ios-build.md) (iOS).
+> Read `workme.md` (sections 4, 16, 17), `docs/handoff.md`, `docs/roadmap.md`,
+> `docs/ios-rendering.md` and `docs/threads/09-ios-rendering.md`. Start from
+> `thread-09-ios-rendering`. Using the owner's iPhone screenshot and log from
+> the synthetic scene: if GLES draws correctly, measure frame time and texture
+> memory on device; then prototype the existing Vulkan renderer on MoltenVK
+> and check `MTLDevice.supportsBCTextureCompression` / ASTC so sheets stay
+> compressed on the GPU. No Metal rewrite without a demonstrated blocker.
+> Keep Linux/Windows/iOS device CI and `tests/compat` green. Commit, push,
+> update handoff.
 
 ## CI
-Thread 08 commit `41717895` on `phase-04-ios-build`:
-- iOS ARM64 [run 40218497731](https://github.com/Tasnemo/impacto-ios/actions/runs/40218497731)
-  — see the run for the result (result is recorded in the thread report once
-  known).
-- Desktop Linux/Windows are not triggered by this branch; they still run on
-  `phase-03-sghd-implementation` and pull requests.
+Thread 09 runs: <https://github.com/Tasnemo/impacto-ios/actions?query=branch%3Athread-09-ios-rendering>.
+Failures are read from the check annotations, which need no admin rights. Job logs
+and artifacts need a signed-in owner.

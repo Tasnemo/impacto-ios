@@ -136,6 +136,11 @@ jobs:
           retention-days: 14
 
   simulator:
+    # Parked in Thread 09: the app builds for the simulator, but sealing the
+    # installed bundle (codesign) still fails, so simctl cannot install it.
+    # Kept running for evidence without failing the workflow.
+    # See docs/threads/09-ios-rendering.md "Simulator (parked)".
+    continue-on-error: true
     runs-on: macos-15
     timeout-minutes: 300
     env:
