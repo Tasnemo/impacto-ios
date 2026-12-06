@@ -53,6 +53,25 @@ opcode types and choice ids are recorded here and in the fixture
   was still held when the image was saved; releasing the HDC before saving
   fixes capture.
 
+## Rounds 8–10 (real Steam data, fetched headlessly)
+
+- Round 8 (`63bd628d`): the 67-glyph message wraps to 2 lines inside
+  `maxWidth` 1527, but `breakFound=false`, so the forced split is mid-word.
+- Round 9 (`a78a21c1`): space glyph 63 loads with flags 3
+  (`Space|WordStartingPunct`) from the generated SGHD charset, but has flags
+  5/7 at runtime. The game's `SetNGmoji` instruction adds
+  `WordEndingPunct` (may not start a line) to the space. Impacto breaks at
+  the space, so no break point existed in any English line.
+- Fixes (`c63a23e1`, `11d54452`): a Space glyph is always a valid break point;
+  leading spaces are dropped from the new line unless the next non-space
+  glyph is `WordEndingPunct`. `tools/gen_sghd_charset.py` no longer flags
+  spaces as `WordStartingPunct`, deliberately diverging from the PS3 list.
+- Round 10 (`11d54452`): `breakFound=true`; the line wraps at a word boundary,
+  with width 1434 ≤ 1527.
+- The smoke tool's `-Audio Capture` mode is the default. Real-data runs
+  reported peak ~0.52, 0 clipped samples, and capture length matching the
+  run length.
+
 ### Inherited-variable audit
 
 - Steam usage of every engine-read common variable inherited by SGHD was
