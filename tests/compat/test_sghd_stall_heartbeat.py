@@ -1,0 +1,35 @@
+"""Static checks for Task K's asset-free stall diagnostics."""
+
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).parents[2]
+
+
+class SghdStallHeartbeatTest(unittest.TestCase):
+    def test_vm_heartbeat_contains_thread_and_page_snapshots(self):
+        vm = (ROOT / "src/vm/vm.cpp").read_text()
+        self.assertIn("ReportStallHeartbeat", vm)
+        for field in ("ScriptBufferId", "IpOffset", "WaitCounter", "GroupId",
+                      "Flags", "DialogueMessageGeneration", "ParallelStartGlyphCount"):
+            self.assertIn(field, vm)
+        self.assertIn("elapsed < 5.0f", vm)
+
+    def test_dialogue_snapshot_is_numbers_only_and_voice_aware(self):
+        vm = (ROOT / "src/vm/vm.cpp").read_text()
+        for field in ("animState", "typewriterProgress", "glyphsShown",
+                      "glyphsTotal", "fullyOpaque", "voicePlaying",
+                      "voicePosition", "voiceDuration", "voiceSynced",
+                      "parallelStartGlyphs", "voiceDecodeError"):
+            self.assertIn(field, vm)
+
+    def test_decode_errors_are_exposed_without_game_assets(self):
+        stream = (ROOT / "src/audio/audiostream.h").read_text()
+        vorbis = (ROOT / "src/audio/vorbisaudiostream.cpp").read_text()
+        self.assertIn("bool DecodeError", stream)
+        self.assertIn("DecodeError = true", vorbis)
+
+
+if __name__ == "__main__":
+    unittest.main()

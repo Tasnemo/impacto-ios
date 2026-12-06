@@ -107,6 +107,7 @@ int VorbisAudioStream::Read(void* buffer, int samples) {
         (SDL_BYTEORDER == SDL_BIG_ENDIAN), (BitDepth / 8), 1, &current_section);
     if (ret <= 0) {
       if (ret < 0) {
+        DecodeError = true;
         ImpLog(LogLevel::Error, LogChannel::Audio,
                "ov_read {:d} samples at {:d} failed with code {:d}\n", samples,
                ReadPosition, ret);

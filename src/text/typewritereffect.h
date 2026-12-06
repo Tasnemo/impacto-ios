@@ -19,6 +19,9 @@ struct TypewriterEffect : public Animation {
 
   void SetGlyphCount(size_t glyphCount) { GlyphCount = glyphCount; }
   size_t GetGlyphCount() const { return GlyphCount; }
+  size_t GetFirstGlyph() const { return FirstGlyph; }
+  float GetProgress() const { return Progress; }
+  bool IsVoiced() const { return Voiced; }
 
   void SetParallelStartGlyphs(const std::set<size_t>& parallelStartGlyphs) {
     ParallelStartGlyphs = parallelStartGlyphs;

@@ -34,6 +34,10 @@ class AudioStream {
   // negative indicates no fixed length
   int Duration = -1;
   int ReadPosition = 0;
+  // Set by decoders when a read fails.  Diagnostics use this to distinguish
+  // an ended stream from a stream that stopped making progress because its
+  // data could not be decoded.
+  bool DecodeError = false;
 
  protected:
   using AudioStreamCreator = auto (*)(Io::Stream* stream) -> AudioStream*;
