@@ -47,13 +47,13 @@ void RenderSyntheticSceneFrame() {
   ++frameCount;
   Renderer->BeginFrame2D();
   Renderer->Clear({0.035f, 0.055f, 0.12f, 1.0f});
-  Renderer->DrawQuad({80.0f, 80.0f, 520.0f, 280.0f},
+  Renderer->DrawQuad(RectF(80.0f, 80.0f, 520.0f, 280.0f),
                      {0.92f, 0.16f, 0.18f, 1.0f});
-  Renderer->DrawQuad({650.0f, 160.0f, 430.0f, 360.0f},
+  Renderer->DrawQuad(RectF(650.0f, 160.0f, 430.0f, 360.0f),
                      {0.12f, 0.82f, 0.38f, 1.0f});
-  Renderer->DrawQuad({1160.0f, 90.0f, 520.0f, 260.0f},
+  Renderer->DrawQuad(RectF(1160.0f, 90.0f, 520.0f, 260.0f),
                      {0.18f, 0.38f, 0.95f, 1.0f});
-  Renderer->DrawSprite(textureSprite, {880.0f, 620.0f, 160.0f, 160.0f});
+  Renderer->DrawSprite(textureSprite, RectF(880.0f, 620.0f, 160.0f, 160.0f));
   Renderer->EndFrame();
 
   if (frameCount == 1) {
