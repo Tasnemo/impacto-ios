@@ -29,12 +29,19 @@ void TypewriterEffect::Update(float dt) {
   }
 
   if (Direction == AnimationDirection::In && !IsCancelled) {
-    if (Voiced && Profile::ConfigSystem::SyncVoice) {
+    const auto& voiceChannel = Audio::Channels[Audio::AC_VOICE0];
+    const auto* voiceStream = voiceChannel->GetStream();
+    const float voiceDuration = voiceChannel->DurationInSeconds();
+    const float voicePosition = voiceChannel->PositionInSeconds();
+    const float remainingAudioDuration = voiceDuration - voicePosition;
+    const bool voiceCanDriveReveal =
+        Voiced && Profile::ConfigSystem::SyncVoice &&
+        voiceChannel->GetState() == Audio::ACS_Playing &&
+        voiceStream != nullptr && !voiceStream->DecodeError &&
+        remainingAudioDuration > 0.0f;
+    if (voiceCanDriveReveal) {
       // Effectively progress at the constant pace such that the line ends
       // the moment the voice line ends
-      const float remainingAudioDuration =
-          Audio::Channels[Audio::AC_VOICE0]->DurationInSeconds() -
-          Audio::Channels[Audio::AC_VOICE0]->PositionInSeconds();
       const float progressLeft = DurationIn - Progress;
       const float remainingAudioCompletionFraction =
           remainingAudioDuration > 0.0f ? dt / remainingAudioDuration : 1.0f;

@@ -78,6 +78,8 @@ struct DialoguePage : public TextPage {
     });
   }
 
+  size_t ParallelStartGlyphCount = 0;
+
   void Clear() override;
   void AddString(Vm::Sc3VmThread* ctx,
                  std::optional<int> voiceId = std::nullopt, bool acted = true,
@@ -106,6 +108,9 @@ struct DialoguePage : public TextPage {
 };
 
 inline std::vector<DialoguePage> DialoguePages;
+// Increments when a new message is parsed. VM stall diagnostics use this as
+// the page-generation marker, so a heartbeat is suppressed for fresh pages.
+inline uint64_t DialogueMessageGeneration = 0;
 inline bool SkipModeEnabled = false;
 inline bool AutoModeEnabled = false;
 

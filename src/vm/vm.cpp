@@ -3,6 +3,7 @@
 #include "expression.h"
 
 #include <algorithm>
+#include <cmath>
 #include "../log.h"
 #include "../io/io.h"
 #include "../game.h"
@@ -26,6 +27,9 @@
 #include "../profile/scriptinput.h"
 #include "../profile/scriptvars.h"
 #include "../profile/dialogue.h"
+#include "../profile/configsystem.h"
+#include "../text/dialoguepage.h"
+#include "../audio/audiosystem.h"
 #include "../ui/ui.h"
 
 namespace Impacto {
@@ -332,6 +336,64 @@ static void ReportStalledThreads(float dt) {
   }
 }
 
+static void ReportStallHeartbeat(float dt) {
+  static float elapsed = 0.0f;
+  static uint64_t lastMessageGeneration = DialogueMessageGeneration;
+  if (DialogueMessageGeneration != lastMessageGeneration) {
+    lastMessageGeneration = DialogueMessageGeneration;
+    elapsed = 0.0f;
+    return;
+  }
+
+  elapsed += dt;
+  if (elapsed < 5.0f) return;
+  elapsed = std::fmod(elapsed, 5.0f);
+
+  std::string heartbeat = "StallHeartbeat threads=";
+  for (int i = 0; ThreadTable[i]; i++) {
+    const Sc3VmThread* thread = ThreadTable[i];
+    if (thread->Flags & TF_Destroy) continue;
+    uint8_t op0 = 0, op1 = 0;
+    if (thread->ScriptBufferId < MaxLoadedScripts &&
+        thread->IpOffset < ScriptBuffers[thread->ScriptBufferId].size()) {
+      const auto script = ScriptBuffers[thread->ScriptBufferId];
+      op0 = script[thread->IpOffset];
+      if (thread->IpOffset + 1 < script.size()) op1 = script[thread->IpOffset + 1];
+    }
+    heartbeat += fmt::format(
+        "[id={:d} buf={:d} ip={:d} op={:02x}:{:02x} wait={:d} group={:d} flags={:#x}]",
+        thread->Id, thread->ScriptBufferId, thread->IpOffset, op0, op1,
+        thread->WaitCounter, thread->GroupId, thread->Flags);
+  }
+
+  const auto& voice = Audio::Channels[Audio::AC_VOICE0];
+  const auto* stream = voice ? voice->GetStream() : nullptr;
+  heartbeat += fmt::format(
+      " page0 animState={} typewriterProgress={:.3f} glyphsShown={:d} "
+      "glyphsTotal={:d} auto={:d} skip={:d} fullyOpaque={:d} voiced={:d} "
+      "voicePlaying={:d} voicePosition={:.3f} voiceDuration={:.3f} "
+      "voiceSynced={:d} parallelStartGlyphs={:d} voiceState={:d} "
+      "voiceDecodeError={:d}",
+      DialoguePages.empty() ? 0 : static_cast<int>(DialoguePages[0].Typewriter.State),
+      DialoguePages.empty() ? 0.0f : DialoguePages[0].Typewriter.GetProgress(),
+      DialoguePages.empty() ? 0 : static_cast<int>(
+          DialoguePages[0].Typewriter.GetProgress() *
+          DialoguePages[0].Typewriter.GetGlyphCount()),
+      DialoguePages.empty() ? 0 : static_cast<int>(DialoguePages[0].Typewriter.GetGlyphCount()),
+      DialoguePages.empty() ? 0 : (AutoModeEnabled ? 1 : 0),
+      SkipModeEnabled ? 1 : 0,
+      DialoguePages.empty() ? 0 : (DialoguePages[0].TextIsFullyOpaque() ? 1 : 0),
+      DialoguePages.empty() ? 0 : (DialoguePages[0].Typewriter.IsVoiced() ? 1 : 0),
+      voice && voice->GetState() == Audio::ACS_Playing ? 1 : 0,
+      voice ? voice->PositionInSeconds() : 0.0f,
+      voice ? voice->DurationInSeconds() : 0.0f,
+      DialoguePages.empty() ? 0 : (Profile::ConfigSystem::SyncVoice ? 1 : 0),
+      DialoguePages.empty() ? 0 : static_cast<int>(DialoguePages[0].ParallelStartGlyphCount),
+      voice ? static_cast<int>(voice->GetState()) : -1,
+      stream && stream->DecodeError ? 1 : 0);
+  ImpLog(LogLevel::Debug, LogChannel::VM, "{}\n", heartbeat);
+}
+
 void Update(float dt) {
   CreateThreadExecTable();
   SortThreadExecTable();
@@ -341,6 +403,7 @@ void Update(float dt) {
     RunThread(ThreadTable[cnt++], dt);
   }
   ReportStalledThreads(dt);
+  ReportStallHeartbeat(dt);
 
   cnt = 0;
   while (ThreadTable[cnt]) {

@@ -93,6 +93,8 @@ void DialoguePage::AddString(Vm::Sc3VmThread* ctx, std::optional<int> voiceId,
   const size_t typeWriterStart = Glyphs.size();
 
   DialogueTextParserInst.ParseString(*this, ctx);
+  ParallelStartGlyphCount = DialogueTextParserInst.ParallelStartGlyphs.size();
+  ++DialogueMessageGeneration;
   DebugTextLogged = false;
 
   RenderName = ScrWork[SW_MESNAMEID0 + Id] != NO_NAME || !Name.empty();
