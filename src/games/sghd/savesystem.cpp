@@ -39,9 +39,13 @@ static std::vector<std::pair<size_t, size_t>> Ranges(
 }
 
 static Sc3VmThread* MainThread() {
-  const int threadId = ScrWork[SW_MAINTHDP] & 0x7FFFFFFF;
-  if (threadId <= 0 || threadId >= MaxThreads) return nullptr;
-  return &ThreadPool[threadId];
+  const uint32_t threadId = ScrWork[SW_MAINTHDP] & 0x7FFFFFFF;
+  // SGHD stores a zero-based thread-pool id here.  In the real Steam startup
+  // flow zero is the active startup/main script thread, not "no thread".
+  if (threadId >= MaxThreads) return nullptr;
+  Sc3VmThread* thread = &ThreadPool[threadId];
+  if (thread->IpOffset == 0) return nullptr;
+  return thread;
 }
 
 SaveSystem::SaveSystem() {

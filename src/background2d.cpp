@@ -519,11 +519,12 @@ void Background2D::UpdateState(const int bgId) {
 }
 
 // The script writes SW_BG1FADETYPE/SW_CAP1FADETYPE directly into RenderType.
-// Steam SGHD asks for render mode 40 immediately after START, but this table
-// only defines modes 0..39. The original unchecked call dispatched into data
-// following the table ("bgeffect"), producing a 0xC0000005 access violation.
-// Unknown modes need proper game-specific implementations eventually; render
-// the background normally until they have been reverse engineered.
+// Round 6 observed SGHD mode 720 immediately after START, while this table
+// defines only modes 0..39. There is no committed script or executable
+// evidence that 720 is a packed/scaled form of one of those modes (and no
+// safe divisor/flag interpretation can be inferred from the value alone).
+// Keep unknown modes on the regular-sprite path until their encoding is
+// reverse engineered; never guess-map them into this dispatch table.
 void Background2D::RenderUsingFadeType() {
   if (RenderType < 0 ||
       static_cast<size_t>(RenderType) >= BackgroundRenderTable.size()) {

@@ -32,9 +32,10 @@ class SghdSteamEvidence(unittest.TestCase):
     def test_vfs_mounts_existing_steam_archives(self):
         text = (SGHD / "vfs.lua").read_text()
         mounts = dict(re.findall(r'\["(\w+)"\] = \{root\.BasePaths\.RootGamedataDir \.\. "/sghd/([^"]+)"\}', text))
-        self.assertEqual(set(mounts), {"script", "system", "bgm", "se", "voice", "bg", "chara", "mask"})
+        self.assertEqual(set(mounts), {"script", "system", "bgm", "se", "sysse", "voice", "bg", "chara", "mask"})
         for mount, archive in mounts.items():
-            self.assertEqual(archive, f"{mount}.mpk")
+            expected = "se.mpk" if mount == "sysse" else f"{mount}.mpk"
+            self.assertEqual(archive, expected)
             self.assertIn(archive, EVIDENCE["archives"], archive)
         self.assertEqual(EVIDENCE["mpk_version"], [2, 0])  # the only version MpkArchive reads
 

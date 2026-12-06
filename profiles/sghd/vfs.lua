@@ -12,6 +12,9 @@ root.Vfs = {
         ["system"] = {root.BasePaths.RootGamedataDir .. "/sghd/system.mpk"},
         ["bgm"] = {root.BasePaths.RootGamedataDir .. "/sghd/bgm.mpk"},
         ["se"] = {root.BasePaths.RootGamedataDir .. "/sghd/se.mpk"},
+        -- Steam has no separate sysse archive.  The system-SE requests used
+        -- by the title flow address the same verified se.mpk table.
+        ["sysse"] = {root.BasePaths.RootGamedataDir .. "/sghd/se.mpk"},
         ["voice"] = {root.BasePaths.RootGamedataDir .. "/sghd/voice.mpk"},
         ["bg"] = {root.BasePaths.RootGamedataDir .. "/sghd/bg.mpk"},
         ["chara"] = {root.BasePaths.RootGamedataDir .. "/sghd/chara.mpk"},
