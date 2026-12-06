@@ -44,7 +44,7 @@ class SghdTextWrap(unittest.TestCase):
         source = (REPO / "src/text/textparser.cpp").read_text()
         dialogue = (REPO / "src/text/dialoguepage.cpp").read_text()
         self.assertIn("glyph.DestRect.Right() - ModeInfo.WindowPos.x", source)
-        self.assertIn("Glyphs.back().DestRect.Right() - ModeInfo.WindowPos.x", source)
+        self.assertIn("CurrentX -= offset;", source)
         self.assertIn("Glyphs.size() > LastLineStart + 1", source)
         self.assertIn("fontTexture={} lines={}", dialogue)
 
@@ -59,7 +59,9 @@ class SghdTextWrap(unittest.TestCase):
     def test_reflow_keeps_glyph_specific_geometry(self):
         source = (REPO / "src/text/textparser.cpp").read_text()
         self.assertIn("Glyphs[i].Move({-offset, 0.0f})", source)
-        self.assertIn("Glyphs.back().DestRect.Right() - ModeInfo.WindowPos.x", source)
+        # the pen moves by the same offset as the glyphs (advance-based spacing)
+        self.assertIn("CurrentX -= offset;", source)
+        self.assertNotIn("CurrentX = Glyphs.back().DestRect.Right()", source)
 
     def test_forced_break_moves_to_ruby_chunk_start(self):
         source = (REPO / "src/text/textparser.cpp").read_text()
