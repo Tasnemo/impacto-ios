@@ -40,7 +40,10 @@ class TitleMenu : public Menu {
   };
   int PollFramesLeft = 0;
   bool InMainMenu = false;
-  bool ArtworkLogged = false;
+  // The script counter changes during the title fade. Keep the last value so
+  // a real-data run records the whole transition instead of only its first
+  // (nearly transparent) frame.
+  float LoggedArtworkAlpha = -1.0f;
   std::optional<Decision> Pending;
 
   std::optional<int> ReadInput(bool mainMenuMode);
