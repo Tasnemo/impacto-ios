@@ -72,3 +72,21 @@ logging that makes the cause visible on the next real-data run, e.g. once per pa
 first glyph dest rect, colour/opacity, font sheet texture id, page/box bounds. Fix what the
 evidence in the code shows, test with synthetic data, and leave the Debug log in. No game data. Finish with a
 summary per issue: changed or explained, and how it was verified.
+
+## Task D (cxb): record round 6 in the docs. Owns `docs/**` only
+Facts only. No logs, screenshots, game text or machine details.
+- `docs/threads/07c-title-menu.md`: add a "Round 6 (real Steam data)" section with the PLAN "What
+  round 6 showed" results, plus: the first story scene `SG00_01.SCX` loads; its background renders;
+  lines advance once per Enter; the dialogue box and wait icon are drawn; **dialogue text is not
+  visible** (open, Task C added a Debug snapshot `DialogueText page …`); about 60 s with no crash;
+  the title has no artwork; the opening movies are skipped (Bink 2).
+- Outcomes of Task B: `sysse` is aliased to `se.mpk`; mode 720 keeps the documented fallback;
+  saves stay variables-only because SW_MAINTHDP reads 0 while the story runs on thread 26 (warning
+  now logged once).
+- Smoke tool (Task A): background-safe input with a 120 ms key hold and Enter retry, DPI-aware
+  capture, `-AdvanceSteps`. Link `docs/windows-smoke.md`.
+- Update the `docs/project-state.md` "Real Steam boot" row, `docs/compatibility-matrix.md`,
+  `docs/roadmap.md` / `docs/thread-index.md` (new row 07d, branch `thread-07d-real-data`, Partial:
+  text invisible) and `docs/handoff.md`. The owner's next action is round 7: run
+  `tools/sghd_windows_smoke.ps1 -AdvanceSteps 3 -Screenshots` on the new CI build and report the
+  `DialogueText page` log lines.
