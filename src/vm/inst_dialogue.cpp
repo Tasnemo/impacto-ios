@@ -118,7 +118,8 @@ static bool InstMesSyncMain(int pageId, SyncType type) {
                                   audioState == Audio::ACS_FadingIn ||
                                   audioState == Audio::ACS_FadingOut;
         if (currentPage.AutoWaitTime == 0.0f &&
-            (!audioPlaying || GetFlag(SF_MESSKIP))) {
+            (!currentPage.VoicePlaybackActive || !audioPlaying ||
+             GetFlag(SF_MESSKIP))) {
           if (Profile::ConfigSystem::SkipVoice) {
             Audio::Channels[Audio::AC_VOICE0]->Stop(0.0f);
           }
@@ -655,7 +656,8 @@ VmInstruction(InstMesMain) {
                             audioState == Audio::ACS_FadingIn ||
                             audioState == Audio::ACS_FadingOut;
   if (currentPage.AutoWaitTime == 0.0f &&
-      (!audioPlaying || GetFlag(SF_MESSKIP))) {
+      (!currentPage.VoicePlaybackActive || !audioPlaying ||
+       GetFlag(SF_MESSKIP))) {
     if (Profile::ConfigSystem::SkipVoice) {
       Audio::Channels[Audio::AC_VOICE0]->Stop(0.0f);
     }

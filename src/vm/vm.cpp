@@ -369,11 +369,15 @@ static void ReportStallHeartbeat(float dt) {
   const auto& voice = Audio::Channels[Audio::AC_VOICE0];
   const auto* stream = voice ? voice->GetStream() : nullptr;
   heartbeat += fmt::format(
-      " page0 animState={} typewriterProgress={:.3f} glyphsShown={:d} "
+      " page0 pageState={:d} advanceMethod={:d} voiceActive={:d} "
+      "animState={} typewriterProgress={:.3f} glyphsShown={:d} "
       "glyphsTotal={:d} auto={:d} skip={:d} fullyOpaque={:d} voiced={:d} "
       "voicePlaying={:d} voicePosition={:.3f} voiceDuration={:.3f} "
       "voiceSynced={:d} parallelStartGlyphs={:d} voiceState={:d} "
       "voiceDecodeError={:d}",
+      DialoguePages.empty() ? 0 : static_cast<int>(DialoguePages[0].GetState()),
+      DialoguePages.empty() ? 0 : static_cast<int>(DialoguePages[0].AdvanceMethod),
+      DialoguePages.empty() ? 0 : (DialoguePages[0].VoicePlaybackActive ? 1 : 0),
       DialoguePages.empty() ? 0 : static_cast<int>(DialoguePages[0].Typewriter.State),
       DialoguePages.empty() ? 0.0f : DialoguePages[0].Typewriter.GetProgress(),
       DialoguePages.empty() ? 0 : static_cast<int>(

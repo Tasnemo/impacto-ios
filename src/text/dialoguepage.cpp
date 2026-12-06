@@ -71,6 +71,7 @@ void DialoguePage::Clear() {
   RenderName = false;
 
   AudioId.reset();
+  VoicePlaybackActive = false;
   CurrentStringAddress.reset();
 
   CurrentLineTop = 0.0f;
@@ -84,6 +85,7 @@ void DialoguePage::AddString(Vm::Sc3VmThread* ctx, std::optional<int> voiceId,
                              bool acted, int animId, int charId) {
   CurrentStringAddress = {ctx->ScriptBufferId, ctx->IpOffset};
   AudioId = voiceId;
+  VoicePlaybackActive = false;
 
   CharacterId = charId;
   ScrWork[Id + SW_ANIME0CHANO] = charId;
@@ -107,6 +109,7 @@ void DialoguePage::AddString(Vm::Sc3VmThread* ctx, std::optional<int> voiceId,
 }
 
 void DialoguePage::PlayLine() {
+  VoicePlaybackActive = false;
   Typewriter.Start(AudioId.has_value());
   if (AudioId.has_value()) {
     Io::Stream* stream;
@@ -120,12 +123,21 @@ void DialoguePage::PlayLine() {
     if (audioStream) {
       Audio::Channels[Audio::AC_VOICE0]->Play(
           std::unique_ptr<Audio::AudioStream>(audioStream), false, 0.0f);
+      const auto state = Audio::Channels[Audio::AC_VOICE0]->GetState();
+      VoicePlaybackActive = state == Audio::ACS_Playing ||
+                            state == Audio::ACS_FadingIn ||
+                            state == Audio::ACS_FadingOut;
     }
   }
 
+  // A missing or stopped voice must never turn a message into a long silent
+  // voice wait.  SyncVoice remains useful when playback really started; the
+  // typewriter already has its own fail-open path for a stream that later
+  // stops or reports a decode error.
   AutoWaitTime = static_cast<float>(Typewriter.GetGlyphCount());
   if (AdvanceMethod == AdvanceMethodType::AutoForwardSyncVoice) {
-    AutoWaitTime *= 2.0f;
+    // A missing/stopped voice skips the voice-specific wait altogether.
+    AutoWaitTime = VoicePlaybackActive ? AutoWaitTime * 2.0f : 0.0f;
   }
 
   SetBounds();

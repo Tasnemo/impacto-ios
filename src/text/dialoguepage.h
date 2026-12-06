@@ -29,6 +29,10 @@ struct DialoguePage : public TextPage {
   int AnimationId = 0;
   int CharacterId = 0;
   std::optional<int> AudioId;
+  // True only while the voice opened for this page is actually active.  The
+  // audio channel is shared, so checking its state alone can accidentally
+  // make a newly parsed page wait on an older line's voice.
+  bool VoicePlaybackActive = false;
   bool SyncEnabled = false;
 
   enum class SyncStatusType : uint8_t { Stopped = 0, Waiting, Playing, Hiding };
