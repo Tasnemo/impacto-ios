@@ -22,9 +22,9 @@ handoff: [handoff.md](handoff.md).
 | Save/load | Fork-native format 2: slots + phone bits + global system data | `SghdSaveRoundTripProbe` |
 | Movies | Bink 2 → skipped safely | `SghdMovieSkipProbe` |
 | Audio | Ogg Vorbis (all 14 794 entries confirmed by the census); lip-sync table little-endian | `SghdOggAudioProbe`, `SghdVoiceTableProbe` |
-| Title menu | Protocol reconstructed (SF_TITLEEND/SW_TITLECUR, SW_TITLEMODE 3); `TitleMenuType.SGHD` with keyboard/mouse, START only; **no artwork yet** (TITLE_CHIP regions unnamed); not yet verified on real data | [threads/07c-title-menu.md](threads/07c-title-menu.md), `SghdTitleMenuProbe` |
+| Title menu | Protocol reconstructed (SF_TITLEEND/SW_TITLECUR, SW_TITLEMODE 3); `TitleMenuType.SGHD` with keyboard/mouse, START only; **no artwork yet** (TITLE_CHIP regions unnamed); Round 6 passed START on real data | [threads/07c-title-menu.md](threads/07c-title-menu.md), `SghdTitleMenuProbe` |
 | Other UI | Inherited CHAOS;HEAD title/backlog sprites removed; selection/system-message/date sprites unverified; SG menus missing | fixture `sprite_checks` |
-| Real Steam boot | Rounds 4-5 (owner, Windows): boot, startup scripts and the title instructions run without crash or desync; the title could not be passed (no SF_TITLEEND, UselessJump) — fixed in 07c, **to be confirmed by round 6**; intermittent segfaults seen in earlier launches | [handoff.md](handoff.md) "Windows round 6" |
+| Real Steam boot | Round 6: title → `MAIN00.SCX` → `SG00_01.SCX` succeeds; background, dialogue box and wait icon render; dialogue text is invisible; about 60 seconds without crash or hang | [threads/07c-title-menu.md](threads/07c-title-menu.md) "Round 6 (real Steam data)" |
 | iOS build | Thread 08: unsigned arm64 device `.app` built in CI (GLES 3.0; audio, video, subtitles, Vulkan off) | `desktop-ios.yml`, [ios-build.md](ios-build.md) |
 | iOS rendering | Thread 09: asset-free synthetic scene (`IMPACTO_IOS_SYNTHETIC_SCENE`) links into the device app; **drawing not yet observed**; simulator launch parked (codesign of the sim bundle) | [threads/09-ios-rendering.md](threads/09-ios-rendering.md) |
 | Textures on iOS | DXT5 decoded to RGBA on the CPU by squish before upload (no iOS change needed); 4096² sheet = 64 MiB, all system sheets ≈ 551 MiB → load/release by lifetime | [ios-rendering.md](ios-rendering.md) |
@@ -43,8 +43,8 @@ Status per subsystem: [compatibility-matrix.md](compatibility-matrix.md).
 
 ## Next step
 
-1. **Owner, highest value:** "Windows round 6" from [handoff.md](handoff.md)
-   (a real boot to the first dialogue line). This is still the open gate from Thread 07.
+1. **Owner, highest value:** run the round-7 smoke command from
+   [handoff.md](handoff.md) and report the `DialogueText page` snapshots.
 2. **Owner:** sideload the device artifact and launch it once with
    `IMPACTO_IOS_SYNTHETIC_SCENE=1`. That is the first proof that GLES draws on the iPhone.
 3. Then Thread 09B/10: the Apple-silicon renderer and texture path (Vulkan on MoltenVK

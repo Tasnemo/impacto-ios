@@ -33,11 +33,20 @@ Previous milestone: Thread 08 native iOS build
 - squish DXT5 decode on an x86-64 laptop: 3.2 / 13.6 / 54.9 ms for
   1024² / 2048² / 4096². iPhone timing is not measured.
 
+## Windows round 6
+
+Round 6 reached `SG00_01.SCX`: the background, dialogue box and wait icon
+render, lines advance on Enter, and dialogue text is invisible. The run lasted
+about 60 seconds without a crash or hang. The title has no artwork and opening
+movies are skipped (Bink 2). `sysse` is aliased to `se.mpk`; mode 720 retains
+the documented fallback; saves remain variables-only because `SW_MAINTHDP`
+reads 0 while the story runs on thread 26. See
+[threads/07c-title-menu.md](threads/07c-title-menu.md#round-6-real-steam-data).
+
 ## Owner actions (in order of value)
-1. **Windows round 6** (still the open Thread 07 gate): press start and START
-   on the real title, then report whether the first dialogue line is reached
-   and the TITLE_CHIP region names. See
-   [threads/07c-title-menu.md](threads/07c-title-menu.md).
+1. **Windows round 7:** run
+   `tools/sghd_windows_smoke.ps1 -AdvanceSteps 3 -Screenshots` on the new CI
+   build and report the `DialogueText page` log lines.
 2. **First draw on the iPhone.** On a Mac with Xcode 16+
    ([ios-build.md](ios-build.md)): download the `impacto-ios-arm64-<sha>`
    artifact of the latest "iOS ARM64" run, re-sign it, and install it

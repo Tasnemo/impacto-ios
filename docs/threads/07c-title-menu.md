@@ -21,6 +21,23 @@ opcode types and choice ids are recorded here and in the fixture
 - `MAIN00.SCX` is never loaded; exit status 0 when the window is closed.
   Earlier launches segfaulted intermittently (no crash log; open).
 
+## Round 6 (real Steam data)
+
+- The title accepts START and loads the first story scene, `SG00_01.SCX`.
+- The story background renders. Lines advance once per Enter; the dialogue box
+  and wait icon are drawn, but dialogue text is not visible. Task C added a
+  `DialogueText page ...` Debug snapshot for the next run.
+- The run continued for about 60 seconds without a crash or hang.
+- The title has no artwork. Opening movies are skipped because they use Bink 2.
+- Mode 720 keeps the documented safe fallback; no mapping to a supported mode
+  was established.
+- The `sysse` mount is aliased to `se.mpk`. Saves remain variables-only because
+  `SW_MAINTHDP` reads 0 while the story runs on thread 26; the warning is now
+  logged once.
+- The Windows smoke tool supports background-safe input with a 120 ms key hold
+  and Enter retry, DPI-aware capture, and `-AdvanceSteps`; see
+  [windows-smoke.md](../windows-smoke.md).
+
 ## Protocol (from `sghd-context.txt`)
 
 Addresses are in `_STARTUP_WIN.SCX`.
