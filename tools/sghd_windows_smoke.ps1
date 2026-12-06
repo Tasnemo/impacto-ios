@@ -153,28 +153,59 @@ function Capture-Window([IntPtr]$window, [string]$path) {
     $script:SkippedScreenshots++
     return
   }
-  $rect = New-Object ImpactoWindow+Rect
-  if (![ImpactoWindow]::GetWindowRect($window, [ref]$rect)) { throw "GetWindowRect failed" }
-  $width = $rect.Right - $rect.Left
-  $height = $rect.Bottom - $rect.Top
-  if ($width -le 0 -or $height -le 0) { throw "Impacto window has no drawable area" }
-  $bitmap = New-Object System.Drawing.Bitmap($width, $height,
-                                              [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-  $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-  $hdc = $graphics.GetHdc()
-  try {
-    try {
-      if (![ImpactoWindow]::PrintWindow($window, $hdc, 2)) { throw "PrintWindow failed" }
-    } finally {
-      # GDI+ copies the HDC contents into the bitmap only on ReleaseHdc: saving
-      # before it writes an empty, fully transparent PNG (seen in round 7).
-      $graphics.ReleaseHdc($hdc)
-      $graphics.Dispose()
-    }
-    $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-  } finally {
-    $bitmap.Dispose()
+  # The window can still freeze between that check and PrintWindow, so the
+  # capture itself runs on a worker thread with a time limit: on timeout the
+  # worker is abandoned (it finishes or dies with the game) and we move on.
+  $result = [SmokeCapture]::Capture($window, $path, 2000)
+  if ($result -eq "timeout") {
+    Write-Warning "Screenshot timed out (window froze mid-capture); skipped $(Split-Path -Leaf $path)"
+    $script:SkippedScreenshots++
+  } elseif ($result -ne "ok") {
+    throw "Screenshot failed: $result"
   }
+}
+
+if (-not ("SmokeCapture" -as [type])) {
+  Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using System.Threading;
+public static class SmokeCapture {
+  [StructLayout(LayoutKind.Sequential)] struct Rect { public int Left, Top, Right, Bottom; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hWnd, out Rect rect);
+  [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
+  // "ok", "timeout", or an error text. Runs the whole capture on a background
+  // thread so a window that freezes mid-PrintWindow cannot block the caller.
+  public static string Capture(IntPtr hWnd, string path, int timeoutMs) {
+    string result = "timeout";
+    var worker = new Thread(() => {
+      try {
+        Rect r;
+        if (!GetWindowRect(hWnd, out r)) { result = "GetWindowRect failed"; return; }
+        int w = r.Right - r.Left, h = r.Bottom - r.Top;
+        if (w <= 0 || h <= 0) { result = "window has no drawable area"; return; }
+        using (var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb)) {
+          bool printed;
+          using (var g = Graphics.FromImage(bmp)) {
+            IntPtr hdc = g.GetHdc();
+            // GDI+ copies the HDC into the bitmap only on ReleaseHdc: saving
+            // before it writes an empty, transparent PNG (seen in round 7).
+            try { printed = PrintWindow(hWnd, hdc, 2); } finally { g.ReleaseHdc(hdc); }
+          }
+          if (!printed) { result = "PrintWindow failed"; return; }
+          bmp.Save(path, ImageFormat.Png);
+        }
+        result = "ok";
+      } catch (Exception e) { result = e.GetType().Name; }
+    });
+    worker.IsBackground = true;
+    worker.Start();
+    return worker.Join(timeoutMs) ? result : "timeout";
+  }
+}
+'@
 }
 
 Add-Type -TypeDefinition @'
@@ -346,6 +377,7 @@ try {
     # The capture above ran against the frozen window (guard must skip it);
     # resume now so the game can close and finish audio.wav normally.
     [void][SmokeFreeze]::NtResumeProcess($proc.Handle)
+    $script:TestFrozen = $false
   }
 
   $log = if (Test-Path -LiteralPath $logPath) {
@@ -423,6 +455,11 @@ try {
   }
 }
 finally {
+  # Never leave a self-test-suspended game behind, whatever threw above.
+  if ($script:TestFrozen -and $proc -and !$proc.HasExited) {
+    [void][SmokeFreeze]::NtResumeProcess($proc.Handle)
+    $script:TestFrozen = $false
+  }
   if ($CloseAfter -and $proc -and !$proc.HasExited) {
     [void]$proc.CloseMainWindow()
     if (!$proc.WaitForExit(3000)) { Stop-Process -Id $proc.Id -Force }

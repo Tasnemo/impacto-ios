@@ -44,8 +44,17 @@ function Invoke-Case([string]$name, [string]$line, [double]$runSeconds,
     Report $name ($ok -and !$monitor.hangDetected) ("hang={0} over {1:N1}s" -f $monitor.hangDetected, $elapsed)
     return $monitor
   } finally {
-    if ($writer -and !$writer.HasExited) { $writer.Kill() }
+    Stop-Helper $writer
   }
+}
+
+# Kill a helper process and wait for it to be gone, so nothing leaks.
+function Stop-Helper($p) {
+  if (!$p) { return }
+  try {
+    if (!$p.HasExited) { $p.Kill() }
+    if (!$p.WaitForExit(5000)) { Report "cleanup" $false "helper pid $($p.Id) did not exit" }
+  } finally { $p.Dispose() }
 }
 
 $long = [math]::Max(6, $HangSeconds * 2.5)
@@ -97,8 +106,9 @@ try {
   $m = Invoke-Case "frozen-window" $null $long $true $handle
   Report "frozen-window-flagged" ($m.windowHungAtHang -eq $true) "windowHungAtHang=$($m.windowHungAtHang)"
 } finally {
-  if (!$probe.HasExited) { $probe.Kill() }
-  Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+  Stop-Helper $probe
+  try { Remove-Item -Recurse -Force $work -ErrorAction Stop }
+  catch { Report "cleanup" $false "temp dir not removed: $($_.Exception.GetType().Name)" }
 }
 
 if ($failures) { "FAILED: $failures"; exit 1 }

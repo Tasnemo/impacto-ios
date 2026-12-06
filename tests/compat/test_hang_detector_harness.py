@@ -21,13 +21,19 @@ class HangDetectorStatic(unittest.TestCase):
         self.assertNotIn("function Wait-WithHangDetection", smoke)
         guard = smoke[smoke.index("function Capture-Window"):]
         self.assertLess(guard.index("Test-WindowResponding"), guard.index("PrintWindow("))
+        # review: the capture itself is time-limited (freeze mid-PrintWindow)
+        self.assertIn("worker.Join(timeoutMs)", smoke)
+        # review: a self-test-suspended game is resumed in the final cleanup
+        final = smoke[smoke.rindex("finally {"):]
+        self.assertIn("NtResumeProcess", final)
         for field in ("window_hung_at_hang", "last_log_line_age_seconds",
                       "skipped_screenshots"):
             self.assertIn(f'"{field}"', smoke)
 
 
 @unittest.skipUnless(sys.platform == "win32", "needs Windows PowerShell and user32")
-@unittest.skipIf(os.environ.get("IMPACTO_SKIP_HANG_HARNESS") == "1", "opted out")
+@unittest.skipUnless(os.environ.get("IMPACTO_RUN_HANG_HARNESS") == "1",
+                     "slow desktop test (~45 s): set IMPACTO_RUN_HANG_HARNESS=1")
 class HangDetectorHarness(unittest.TestCase):
     def test_harness_all_cases_pass(self):
         proc = subprocess.run(

@@ -22,7 +22,11 @@ class WindowsSmokeToolTests(unittest.TestCase):
     def test_capture_is_dpi_aware_print_window(self):
         self.assertIn("SetProcessDPIAware", self.text)
         self.assertIn("PrintWindow", self.text)
-        self.assertRegex(self.text, r"PrintWindow\(\$window,\s*\$hdc,\s*2\)")
+        # PW_RENDERFULLCONTENT (2), now inside the time-limited C# capture
+        self.assertRegex(self.text, r"PrintWindow\(hWnd,\s*hdc,\s*2\)")
+        # ReleaseHdc before Save, or the PNG is empty (round 7)
+        self.assertLess(self.text.index("g.ReleaseHdc(hdc)"),
+                        self.text.index("bmp.Save(path"))
 
     def test_waits_for_readiness_and_reports_timing(self):
         self.assertIn("STUB instruction TitleMenu\\(type: 1\\)", self.text)
