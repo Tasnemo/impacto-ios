@@ -30,6 +30,22 @@ class WindowsSmokeToolTests(unittest.TestCase):
         self.assertIn("AdvanceSteps", self.text)
         self.assertIn("AdvanceIntervalSeconds", self.text)
 
+    def test_long_run_mode_has_bounded_advances_and_progress_watchdog(self):
+        self.assertRegex(self.text, r"ValidateRange\(0, 2000\)\]\[int\]\$AdvanceSteps")
+        self.assertIn("ScreenshotEvery", self.text)
+        self.assertIn("HangSeconds", self.text)
+        self.assertIn("Wait-WithHangDetection", self.text)
+        for field in ("scripts_loaded", "last_script", "messages_shown", "new_stub_counts",
+                      "error_counts", "hang_detected", "hang_after_seconds", "advance_steps_done"):
+            self.assertIn('"' + field + '"', self.text)
+
+    def test_screenshots_are_not_taken_for_each_step_by_default(self):
+        self.assertRegex(
+            self.text,
+            r"\$Screenshots\s+-and\s+\$ScreenshotEvery\s+-gt\s+0\s+-and\s+\(\$step\s+%\s+\$ScreenshotEvery\)"
+        )
+        self.assertIn("audio_silences_over_2s_count", self.text)
+
     def test_real_data_input_fixes(self):
         # Verified on real data (round 6): a key released in the same frame is
         # never seen, and an Enter sent before the title fade-in ends is lost.

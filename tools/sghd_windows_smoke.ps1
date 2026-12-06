@@ -14,8 +14,10 @@ param(
   [switch]$Screenshots,
   [switch]$CloseAfter,
   [switch]$UseFocusInput,
-  [ValidateRange(0, 100)][int]$AdvanceSteps = 0,
+  [ValidateRange(0, 2000)][int]$AdvanceSteps = 0,
   [ValidateRange(0, 3600)][double]$AdvanceIntervalSeconds = 1,
+  [ValidateRange(0, 2000)][int]$ScreenshotEvery = 0,
+  [ValidateRange(1, 86400)][double]$HangSeconds = 45,
   # Capture (default): the full audio path runs, but OpenAL Soft writes the
   # mixed output to audio.wav instead of the speakers; the report gets level,
   # clipping and silence checks. Mute: no output at all. Speakers: as before.
@@ -93,6 +95,43 @@ function Send-SafeEnter([IntPtr]$window) {
 function Read-Log([string]$path) {
   if (Test-Path -LiteralPath $path) { return Get-Content -LiteralPath $path -Raw }
   return ""
+}
+
+function Get-ProgressSnapshot([string]$path) {
+  $log = Read-Log $path
+  [pscustomobject]@{
+    loading = ([regex]::Matches($log, 'Loading script')).Count
+    dialogue = ([regex]::Matches($log, 'DialogueText page')).Count
+    vm = ([regex]::Matches($log, '(?m)^.*\[VM\].*$')).Count
+  }
+}
+
+function Start-ProgressMonitor([string]$path, [System.Diagnostics.Stopwatch]$timer) {
+  [pscustomobject]@{ path = $path; last = Get-ProgressSnapshot $path
+    lastProgressSeconds = $timer.Elapsed.TotalSeconds; hangDetected = $false
+    hangAfterSeconds = $null }
+}
+
+function Wait-WithHangDetection($monitor, [System.Diagnostics.Stopwatch]$timer,
+                                 [double]$seconds, [double]$hangSeconds) {
+  $deadline = $timer.Elapsed.TotalSeconds + $seconds
+  while ($timer.Elapsed.TotalSeconds -lt $deadline) {
+    $current = Get-ProgressSnapshot $monitor.path
+    if (($current.loading -gt $monitor.last.loading) -or
+        ($current.dialogue -gt $monitor.last.dialogue) -or
+        ($current.vm -gt $monitor.last.vm)) {
+      $monitor.last = $current
+      $monitor.lastProgressSeconds = $timer.Elapsed.TotalSeconds
+    }
+    if (($timer.Elapsed.TotalSeconds - $monitor.lastProgressSeconds) -ge $hangSeconds) {
+      $monitor.hangDetected = $true
+      $monitor.hangAfterSeconds = [math]::Round($timer.Elapsed.TotalSeconds - $monitor.lastProgressSeconds, 3)
+      return $false
+    }
+    $remaining = [math]::Max(1, [int][math]::Min(250, ($deadline - $timer.Elapsed.TotalSeconds) * 1000))
+    Start-Sleep -Milliseconds $remaining
+  }
+  return !$monitor.hangDetected
 }
 
 function Wait-ForLogMarker([string]$path, [string]$pattern,
@@ -195,7 +234,7 @@ public static class SmokeWav {
       var chSq = new double[channels];
       int win = Math.Max(1, rate / 10);          // 100 ms windows
       double winSq = 0; int winN = 0; long winIdx = 0;
-      var silent = new List<string>(); long silentStart = -1;
+      var silent = new List<string>(); long silentStart = -1; long silenceCount = 0;
       const double SilentRms = 0.001;            // about -60 dBFS
       var buf = new byte[bytesPer * channels * 4096];
       long done = 0;
@@ -217,13 +256,13 @@ public static class SmokeWav {
           if (++winN == win) {
             bool quiet = Math.Sqrt(winSq / winN) < SilentRms;
             if (quiet && silentStart < 0) silentStart = winIdx;
-            if (!quiet && silentStart >= 0) { AddSilence(silent, silentStart, winIdx); silentStart = -1; }
+            if (!quiet && silentStart >= 0) { AddSilence(silent, ref silenceCount, silentStart, winIdx); silentStart = -1; }
             winIdx++; winSq = 0; winN = 0;
           }
         }
         done += got;
       }
-      if (silentStart >= 0) AddSilence(silent, silentStart, winIdx);
+      if (silentStart >= 0) AddSilence(silent, ref silenceCount, silentStart, winIdx);
       long n = Math.Max(1, done * channels);
       r["audio_wav_seconds"] = Math.Round((double)done / rate, 2);
       r["audio_sample_rate"] = rate;
@@ -236,11 +275,15 @@ public static class SmokeWav {
       r["audio_channel_rms"] = per;
       r["audio_clipped_samples"] = clipped;
       r["audio_silences_over_2s"] = silent.ToArray();
+      r["audio_silences_over_2s_count"] = silenceCount;
     }
     return r;
   }
-  static void AddSilence(List<string> list, long startWin, long endWin) {
-    if (endWin - startWin >= 20) list.Add(string.Format("{0:0.0}-{1:0.0}s", startWin / 10.0, endWin / 10.0));
+  static void AddSilence(List<string> list, ref long count, long startWin, long endWin) {
+    if (endWin - startWin >= 20) {
+      count++;
+      if (list.Count < 20) list.Add(string.Format("{0:0.0}-{1:0.0}s", startWin / 10.0, endWin / 10.0));
+    }
   }
 }
 '@
@@ -285,13 +328,20 @@ try {
   [void](Send-EnterUntilLogMarker $handle $logPath "TitleMenu: press start" $timer $TitleWaitSeconds "TitleMenu: press start")
   if ($Screenshots) { Capture-Window $handle (Join-Path $outdir "02-title-menu.png") }
   [void](Send-EnterUntilLogMarker $handle $logPath "TitleMenu: main menu choice" $timer $GameplayWaitSeconds "START selection")
-  Start-Sleep -Seconds $GameplayWaitSeconds
+  $monitor = Start-ProgressMonitor $logPath $timer
+  if (!(Wait-WithHangDetection $monitor $timer $GameplayWaitSeconds $HangSeconds)) {
+    Write-Warning "No script, dialogue, or VM progress for $($monitor.hangAfterSeconds) seconds; stopping advances"
+  }
   for ($step = 1; $step -le $AdvanceSteps; $step++) {
+    if ($monitor.hangDetected) { break }
     Send-SafeEnter $handle
-    # PS 5.1 Start-Sleep -Seconds takes an int: use milliseconds for fractions.
-    # Capture after the wait so the new line has had time to type out.
-    Start-Sleep -Milliseconds ([int][Math]::Round($AdvanceIntervalSeconds * 1000))
-    if ($Screenshots) { Capture-Window $handle (Join-Path $outdir ("04-step-{0:D2}.png" -f $step)) }
+    # Wait for the requested interval while watching for a stalled log.
+    if (!(Wait-WithHangDetection $monitor $timer $AdvanceIntervalSeconds $HangSeconds)) {
+      Write-Warning "No script, dialogue, or VM progress for $($monitor.hangAfterSeconds) seconds; stopping advances"
+    }
+    if ($Screenshots -and $ScreenshotEvery -gt 0 -and ($step % $ScreenshotEvery) -eq 0) {
+      Capture-Window $handle (Join-Path $outdir ("04-step-{0:D4}.png" -f $step))
+    }
   }
   $proc.Refresh()
   if (!$proc.HasExited -and $Screenshots) {
@@ -301,6 +351,24 @@ try {
   $log = if (Test-Path -LiteralPath $logPath) {
     Get-Content -LiteralPath $logPath -Raw
   } else { "" }
+  $loadedScripts = [System.Collections.Generic.List[string]]::new()
+  foreach ($match in [regex]::Matches($log, 'Loading script\s+"([^"]+)"')) {
+    if (!$loadedScripts.Contains($match.Groups[1].Value)) { [void]$loadedScripts.Add($match.Groups[1].Value) }
+  }
+  $stubCounts = [ordered]@{}
+  foreach ($match in [regex]::Matches($log, 'STUB instruction\s+([A-Za-z0-9_]+)')) {
+    $name = $match.Groups[1].Value
+    if (!$stubCounts.Contains($name)) { $stubCounts[$name] = 0 }
+    $stubCounts[$name]++
+  }
+  $errorCounts = [ordered]@{}
+  foreach ($line in ($log -split "`r?`n")) {
+    if ($line -match 'ERROR\s+(.+?)(?=\d)') {
+      $class = $matches[1].Trim()
+      if (!$errorCounts.Contains($class)) { $errorCounts[$class] = 0 }
+      $errorCounts[$class]++
+    }
+  }
   $report = [ordered]@{
     "press_start_accepted" = $log.Contains("TitleMenu: press start")
     "start_selected" = $log.Contains("TitleMenu: main menu choice (SW_TITLECUR = 0)")
@@ -312,6 +380,14 @@ try {
     "process_running_at_end" = !$proc.HasExited
     "exit_code_if_exited" = $(if ($proc.HasExited) { $proc.ExitCode } else { $null })
     "title_ready_seconds" = [math]::Round($titleReadySeconds, 3)
+    "scripts_loaded" = @($loadedScripts)
+    "last_script" = $(if ($loadedScripts.Count -gt 0) { $loadedScripts[$loadedScripts.Count - 1] } else { $null })
+    "messages_shown" = ([regex]::Matches($log, 'DialogueText page 0:\s*glyphs=[1-9]\d*')).Count
+    "new_stub_counts" = $stubCounts
+    "error_counts" = $errorCounts
+    "hang_detected" = [bool]$monitor.hangDetected
+    "hang_after_seconds" = $monitor.hangAfterSeconds
+    "advance_steps_done" = $(if ($monitor.hangDetected) { [math]::Min($AdvanceSteps, $step - 1) } else { $AdvanceSteps })
     "audio_mode" = $Audio
     "run_seconds" = [math]::Round($timer.Elapsed.TotalSeconds, 1)
     "audio_device_errors" = ([regex]::Matches($log, "Could not create OpenAL device|Failed to create OpenAL context")).Count

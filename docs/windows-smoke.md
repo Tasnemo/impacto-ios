@@ -10,6 +10,25 @@ powershell -ExecutionPolicy Bypass -File tools\sghd_windows_smoke.ps1 `
   -AdvanceSteps 3 -AdvanceIntervalSeconds 1 -CloseAfter
 ```
 
+For a longer unattended run, `-AdvanceSteps` accepts up to 2000. By default
+`-Screenshots` captures the setup and final gameplay state, but not every
+advance. Set `-ScreenshotEvery N` to capture every Nth advance. The tool stops
+advancing when no new `Loading script`, `DialogueText page`, or VM log line has
+appeared for `-HangSeconds` (45 seconds by default):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\sghd_windows_smoke.ps1 `
+  -EngineDir C:\impacto-testing\t6 -AdvanceSteps 2000 `
+  -AdvanceIntervalSeconds 1 -ScreenshotEvery 25 -HangSeconds 45 -CloseAfter
+```
+
+The report includes the ordered unique `scripts_loaded` list, `last_script`,
+the positive-glyph `messages_shown` count, `new_stub_counts`, `error_counts`,
+`hang_detected`, `hang_after_seconds`, and `advance_steps_done`. Error classes
+are names truncated before their first digit; no dialogue text is included.
+Long audio silence output keeps the first 20 intervals and reports the total
+in `audio_silences_over_2s_count`.
+
 Input is background-safe by default: Enter is delivered with `PostMessage` to
 the Impacto window handle, so it does not require foreground focus and cannot
 type into another application. `-UseFocusInput` enables the legacy foreground
