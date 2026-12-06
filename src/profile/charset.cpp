@@ -1,6 +1,7 @@
 #include "charset.h"
 #include "profile_internal.h"
 #include "../text/text.h"
+#include "../log.h"
 
 #include <utf8cpp/utf8.h>
 
@@ -25,6 +26,12 @@ void Load() {
 
     Pop();
   }
+
+  ImpLog(LogLevel::Debug, LogChannel::Render,
+         "Charset flags: entries={} id0={} id63={} id164={} id193={}\n",
+         StringToken::GetFlagEntryCount(), StringToken::GetFlags(0),
+         StringToken::GetFlags(63), StringToken::GetFlags(164),
+         StringToken::GetFlags(193));
 
   if (TryPushMember("CharacterToSc3")) {
     AssertIs(LUA_TTABLE);

@@ -231,6 +231,17 @@ void TextParser::ParseStringToken<STT_Character>(const StringToken& token) {
         // Force progress for an unbroken word or missing charset flags.
         if (breakCharacter == LastLineStart &&
             Glyphs.size() > LastLineStart + 1) {
+          ImpLog(LogLevel::Debug, LogChannel::Render,
+                 "TextParser wrap break search failed: lastLineStart={} glyphs={}\n",
+                 LastLineStart, Glyphs.size());
+          const size_t tailStart = std::max(
+              LastLineStart, Glyphs.size() > 12 ? Glyphs.size() - 12 : 0);
+          for (size_t i = tailStart; i < Glyphs.size(); i++) {
+            ImpLog(LogLevel::Debug, LogChannel::Render,
+                   "TextParser wrap break tail: index={} charId={} flags={}\n",
+                   i, Glyphs[i].CharId, StringToken::GetFlags(Glyphs[i].CharId));
+          }
+
           breakCharacter = Glyphs.size() - 1;
 
           // A forced break must not split a ruby base. Move the break to the

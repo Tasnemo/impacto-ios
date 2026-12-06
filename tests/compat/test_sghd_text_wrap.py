@@ -74,6 +74,24 @@ class SghdTextWrap(unittest.TestCase):
         self.assertIn("Spaces =", charset)
         self.assertIn('"max_line_width": 1280', evidence)
 
+    def test_failed_break_search_logs_runtime_ids_and_flags(self):
+        source = (REPO / "src/text/textparser.cpp").read_text()
+        self.assertIn("TextParser wrap break search failed", source)
+        self.assertIn("lastLineStart={}", source)
+        self.assertIn("glyphs={}", source)
+        self.assertIn("charId={}", source)
+        self.assertIn("flags={}", source)
+        self.assertIn("Glyphs[i].CharId", source)
+        self.assertIn("StringToken::GetFlags(Glyphs[i].CharId)", source)
+
+    def test_charset_load_logs_expected_sghd_flag_ids(self):
+        source = (REPO / "src/profile/charset.cpp").read_text()
+        header = (REPO / "src/text/text.h").read_text()
+        self.assertIn('"Charset flags: entries={}', source)
+        for glyph_id in (0, 63, 164, 193):
+            self.assertIn(f"GetFlags({glyph_id})", source)
+        self.assertIn("GetFlagEntryCount", header)
+
 
 if __name__ == "__main__":
     unittest.main()

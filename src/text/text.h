@@ -82,6 +82,7 @@ struct StringToken {
     const auto found = FlagsMap.find(glyphId);
     return found == FlagsMap.end() ? 0 : found->second;
   }
+  static size_t GetFlagEntryCount() { return FlagsMap.size(); }
 
   int Read(Vm::Sc3VmThread* ctx);
   int Read(Vm::Sc3Stream& stream);
