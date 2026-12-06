@@ -47,6 +47,14 @@ class TextParser {
   TextModeInfo ModeInfo = TextModesInfo[0];
 
   size_t LastLineStart = 0;
+  size_t LineCount = 0;
+
+  // Wrap diagnostics for real-data bring-up. These are reset for each parse
+  // and intentionally contain numbers/booleans only (never message text).
+  size_t ModeIndex = 0;
+  float MaxCurrentXReached = 0.0f;
+  bool WrapBreakSearched = false;
+  bool WrapBreakFound = false;
 
   float FontSize = DefaultFontSize;
 

@@ -199,13 +199,13 @@ void DialoguePage::Render(const float alpha,
     ImpLog(LogLevel::Debug, LogChannel::Render,
            "DialogueText page {:d}: glyphs={} first=({:.1f},{:.1f},{:.1f},{:.1f}) "
            "opacity={:.3f} color=0x{:06x} winType=0x{:04x} "
-           "modeWindow=({:.1f},{:.1f}) maxWidth={:.1f} fontTexture={} bounds=({:.1f},{:.1f},{:.1f},{:.1f})\n",
+           "modeWindow=({:.1f},{:.1f}) maxWidth={:.1f} fontTexture={} lines={} bounds=({:.1f},{:.1f},{:.1f},{:.1f})\n",
            Id, Glyphs.size(), first.DestRect.X, first.DestRect.Y,
            first.DestRect.Width, first.DestRect.Height, first.Opacity,
            first.Colors.TextColor, debugWinType, modeInfo.WindowPos.x,
            modeInfo.WindowPos.y, modeInfo.MaxLineWidth,
            DialogueFont ? DialogueFont->GetDebugSheetTextureId() : 0u,
-           Bounds.X, Bounds.Y,
+           LineCount, Bounds.X, Bounds.Y,
            Bounds.Width, Bounds.Height);
     DebugTextLogged = true;
   }

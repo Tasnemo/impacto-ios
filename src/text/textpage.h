@@ -37,6 +37,7 @@ class TextPage {
 
   float CurrentLineTop = 0.0f;
   float CurrentLineTopMargin = 0.0f;
+  size_t LineCount = 0;
 
  protected:
   TextPage() = default;
