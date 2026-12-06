@@ -52,5 +52,23 @@ Rework the tool so it runs from a background or automation process:
 3. **`sysse` audio ID 0 missing:** check how the `sysse` mount is set up in the sghd profile and
    which archive/ID it should map to (`se.mpk` vs a system SE archive). Fix the mapping, or make
    ID 0 a documented no-op if the original also has none.
-Add synthetic tests for each change. Don't touch title/menu code or the smoke tool. Finish with a
+Add synthetic tests for each change. Don't touch title/menu code or the smoke tool.
+
+## Task C (cxa, after A): dialogue text is invisible on real data. Owns text/dialogue rendering in `src/text/**`, `src/renderer/**` text paths, `profiles/sghd/{dialogue,font,charset}.lua`, plus new `tests/compat/test_sghd_dialogue_text*.py`
+Evidence from the real run (DPI-correct screenshots, owner's machine):
+- In `SG00_01.SCX` the main thread advances one message per Enter (0x599 → 0x5b1 → 0x5e1). It
+  waits on opcode `01:0d` between messages. The rotating wait icon is drawn at the right of the
+  box, and the plain ADV box is drawn at the bottom (Y≈756 of 1080).
+- **No glyphs are visible** in the box. The log shows no font, charset or texture error.
+  `profiles/sghd/font.lua` is a SingleSheet `Font` sheet with a 64×46 grid. `dialogue.lua` has
+  `DefaultFontSize = 48`, `SetFontSizeRatio = 1000.0`, and `ColorTable[0] = {0xFFFFFF, 0x000000}`.
+  Text styles are 720p, scaled to the 1080p design.
+
+Find why. Suspects: text position or bounds off the visible box (720p→1080p scaling applied twice
+or not at all); a zero glyph size or opacity (`SetFontSizeRatio` or text fade never reaching 1);
+the `Font` sprite sheet not bound or the wrong sheet id; the colour index resolving to transparent;
+the message page empty because the SGHD text encoding is not decoded into glyphs. Add Debug
+logging that makes the cause visible on the next real-data run, e.g. once per page: glyph count,
+first glyph dest rect, colour/opacity, font sheet texture id, page/box bounds. Fix what the
+evidence in the code shows, test with synthetic data, and leave the Debug log in. No game data. Finish with a
 summary per issue: changed or explained, and how it was verified.
