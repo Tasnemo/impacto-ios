@@ -184,6 +184,13 @@ void DialoguePage::Render(const float alpha,
 
   // Log one compact snapshot per message before the text gate. This keeps
   // real-data bring-up actionable without logging message contents.
+  // an empty page is itself a suspect for invisible text: say so explicitly
+  if (!DebugTextLogged && Glyphs.empty()) {
+    ImpLog(LogLevel::Debug, LogChannel::Render,
+           "DialogueText page {:d}: glyphs=0 (nothing parsed into this page)\n",
+           Id);
+    DebugTextLogged = true;
+  }
   if (!DebugTextLogged && !Glyphs.empty()) {
     const auto& first = Glyphs.front();
     const auto& modeInfo = GetTextModeInfo();
