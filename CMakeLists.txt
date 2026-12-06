@@ -1593,6 +1593,22 @@ elseif(IMPACTO_IOS)
         DESTINATION "Impacto.app"
         RENAME basepaths.lua
     )
+    if (IMPACTO_IOS_SUPPORTED_PLATFORM STREQUAL "iPhoneSimulator")
+        # The simulator's installer rejects a bundle whose Info.plist and
+        # resources are not sealed by a code signature ("Missing bundle ID"),
+        # and the Ninja build never signs. Seal the installed bundle ad hoc
+        # after every asset is in place, as Xcode's "Sign to Run Locally" does.
+        # Device builds stay unsigned: the owner re-signs them (docs/ios-build.md).
+        install(CODE [[
+            execute_process(
+                COMMAND codesign --force --sign - --timestamp=none
+                        "${CMAKE_INSTALL_PREFIX}/Impacto.app"
+                RESULT_VARIABLE impacto_codesign_result)
+            if (NOT impacto_codesign_result EQUAL 0)
+                message(FATAL_ERROR "ad-hoc codesign of Impacto.app failed")
+            endif ()
+        ]])
+    endif ()
 elseif(APPLE)
     install(TARGETS impacto
             BUNDLE  DESTINATION .
