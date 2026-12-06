@@ -43,10 +43,28 @@ class SghdTextWrap(unittest.TestCase):
     def test_parser_uses_advances_and_reports_line_count(self):
         source = (REPO / "src/text/textparser.cpp").read_text()
         dialogue = (REPO / "src/text/dialoguepage.cpp").read_text()
-        self.assertIn("if (CurrentX > ModeInfo.MaxLineWidth)", source)
-        self.assertIn("GetAdvanceWidth(Glyphs[i].CharId)", source)
+        self.assertIn("glyph.DestRect.Right() - ModeInfo.WindowPos.x", source)
+        self.assertIn("Glyphs.back().DestRect.Right() - ModeInfo.WindowPos.x", source)
         self.assertIn("Glyphs.size() > LastLineStart + 1", source)
         self.assertIn("fontTexture={} lines={}", dialogue)
+
+    def test_parser_wrap_diagnostics_are_numeric_and_per_message(self):
+        source = (REPO / "src/text/textparser.cpp").read_text()
+        self.assertIn('"TextParser wrap: page={}', source)
+        self.assertIn("ModeInfo.MaxLineWidth", source)
+        self.assertIn("MaxCurrentXReached", source)
+        self.assertIn("WrapBreakSearched", source)
+        self.assertIn("WrapBreakFound", source)
+
+    def test_reflow_keeps_glyph_specific_geometry(self):
+        source = (REPO / "src/text/textparser.cpp").read_text()
+        self.assertIn("Glyphs[i].Move({-offset, 0.0f})", source)
+        self.assertIn("Glyphs.back().DestRect.Right() - ModeInfo.WindowPos.x", source)
+
+    def test_forced_break_moves_to_ruby_chunk_start(self):
+        source = (REPO / "src/text/textparser.cpp").read_text()
+        self.assertIn("chunk.FirstBaseCharacter", source)
+        self.assertIn("chunk.BaseLength == 0", source)
 
     def test_sghd_space_and_width_profile_evidence_are_preserved(self):
         charset = (REPO / "profiles/sghd/charset.lua").read_text(encoding="utf-8")

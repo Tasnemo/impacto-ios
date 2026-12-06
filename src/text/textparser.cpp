@@ -3,6 +3,7 @@
 #include <numeric>
 #include <magic_enum/magic_enum_containers.hpp>
 
+#include "../log.h"
 #include "../profile/dialogue.h"
 #include "../profile/games/chlcc/dialoguebox.h"
 
@@ -29,6 +30,11 @@ void TextParser::Reset() {
 
   LastLineStart = 0;
   LineCount = 0;
+
+  ModeIndex = 0;
+  MaxCurrentXReached = 0.0f;
+  WrapBreakSearched = false;
+  WrapBreakFound = false;
 
   FontSize = ModeInfo.TextGlyphSize.y;
 
@@ -194,9 +200,12 @@ void TextParser::ParseStringToken<STT_Character>(const StringToken& token) {
           CurrentColors, 1.0f));
       CurrentX += DialogueFont->GetAdvanceWidth(glyphId) * FontSize /
                   DialogueFont->BitmapEmWidth;
+      MaxCurrentXReached = std::max(MaxCurrentXReached, CurrentX);
 
       // Line breaking
-      if (CurrentX > ModeInfo.MaxLineWidth) {
+      if (glyph.DestRect.Right() - ModeInfo.WindowPos.x >
+          ModeInfo.MaxLineWidth) {
+        WrapBreakSearched = true;
         size_t breakCharacter = Glyphs.size() - 1;
         for (; breakCharacter > LastLineStart; breakCharacter--) {
           constexpr uint8_t dontBreakBeforeFlags =
@@ -214,6 +223,7 @@ void TextParser::ParseStringToken<STT_Character>(const StringToken& token) {
                 dontBreakOnFlags);
 
           if (prevCharacterAllowsBreak && curCharacterAllowsBreak) {
+            WrapBreakFound = true;
             break;
           }
         }
@@ -222,6 +232,18 @@ void TextParser::ParseStringToken<STT_Character>(const StringToken& token) {
         if (breakCharacter == LastLineStart &&
             Glyphs.size() > LastLineStart + 1) {
           breakCharacter = Glyphs.size() - 1;
+
+          // A forced break must not split a ruby base. Move the break to the
+          // beginning of its chunk so FinishLine lays out the complete base
+          // on one line.
+          for (const RubyChunk& chunk : RubyChunks) {
+            if (chunk.FirstBaseCharacter < breakCharacter &&
+                (chunk.BaseLength == 0 ||
+                 breakCharacter < chunk.FirstBaseCharacter + chunk.BaseLength)) {
+              breakCharacter = chunk.FirstBaseCharacter;
+              break;
+            }
+          }
         }
 
         FinishLine(breakCharacter);
@@ -234,12 +256,16 @@ void TextParser::ParseStringToken<STT_Character>(const StringToken& token) {
           }
         }
 
-        CurrentX = 0.0f;
-        for (size_t i = breakCharacter; i < Glyphs.size(); i++) {
-          const float newX = ModeInfo.WindowPos.x + CurrentX;
-          Glyphs[i].Move({newX - Glyphs[i].Position.x, 0.0f});
-          CurrentX += DialogueFont->GetAdvanceWidth(Glyphs[i].CharId) *
-                      FontSize / DialogueFont->BitmapEmWidth;
+        if (breakCharacter < Glyphs.size()) {
+          const float offset =
+              Glyphs[breakCharacter].Position.x - ModeInfo.WindowPos.x;
+          for (size_t i = breakCharacter; i < Glyphs.size(); i++) {
+            Glyphs[i].Move({-offset, 0.0f});
+          }
+          CurrentX = Glyphs.back().DestRect.Right() - ModeInfo.WindowPos.x;
+          MaxCurrentXReached = std::max(MaxCurrentXReached, CurrentX);
+        } else {
+          CurrentX = 0.0f;
         }
       }
 
@@ -558,9 +584,16 @@ void DialogueTextParser::ParseString(DialoguePage& page,
   LastLineStart = Glyphs.size();
 
   ModeInfo = page.GetTextModeInfo();
+  ModeIndex = page.GetMode();
   FontSize = ModeInfo.TextGlyphSize.y;
 
   ParseString(string);
+
+  ImpLog(LogLevel::Debug, LogChannel::Render,
+         "TextParser wrap: page={} mode={} maxWidth={:.1f} window=({:.1f},{:.1f}) maxCurrentX={:.1f} breakSearched={} breakFound={}\n",
+         page.Id, ModeIndex, ModeInfo.MaxLineWidth, ModeInfo.WindowPos.x,
+         ModeInfo.WindowPos.y, MaxCurrentXReached, WrapBreakSearched,
+         WrapBreakFound);
 
   ScrWork[SW_MESNAMEID0 + page.Id] = DialogueTextParserInst.NameId;
 
