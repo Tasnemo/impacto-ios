@@ -72,7 +72,9 @@ foreach(IMPACTO_SHADER IN LISTS IMPACTO_METAL_GLSL)
     add_custom_command(
         OUTPUT "${IMPACTO_MSL}"
         COMMAND "${IMPACTO_SPIRV_CROSS}" "${IMPACTO_SPV}" --msl
-                --msl-version 20400 --msl-ios --output "${IMPACTO_MSL}"
+                --msl-version 20400 --msl-ios
+                --rename-entry-point main "${IMPACTO_STEM}" "${IMPACTO_STAGE}"
+                --output "${IMPACTO_MSL}"
         DEPENDS "${IMPACTO_SPV}"
         COMMENT "Converting ${IMPACTO_STEM} to iOS MSL"
         VERBATIM)

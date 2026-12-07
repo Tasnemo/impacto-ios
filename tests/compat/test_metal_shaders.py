@@ -23,6 +23,7 @@ class MetalShaderPipelineContract(unittest.TestCase):
         self.assertIn("--msl", cmake)
         self.assertIn("--msl-version 20400", cmake)
         self.assertIn("--msl-ios", cmake)
+        self.assertIn("--rename-entry-point main", cmake)
         self.assertIn('"${IMPACTO_METAL_SDK}" metal', cmake)
         self.assertIn('"${IMPACTO_METAL_SDK}" metallib', cmake)
         manifest = (ROOT / "ios/vcpkg.json").read_text(encoding="utf-8")
