@@ -491,6 +491,22 @@ static void RenderMain() {
     for (int bgId = 0; bgId < std::ssize(Backgrounds); bgId++) {
       int bufId = ScrWork[SW_BG1SURF + bgId];
       Backgrounds2D[bufId]->UpdateState(bgId);
+      if (Profile::Vm::GameInstructionSet == Vm::InstructionSet::SGHD) {
+        static std::array<int, 8> lastSurface = [] {
+          std::array<int, 8> values{};
+          values.fill(-1);
+          return values;
+        }();
+        static std::array<uint32_t, 8> lastTexture{};
+        if (lastSurface[bgId] != bufId ||
+            lastTexture[bgId] != Backgrounds2D[bufId]->RenderSprite.Sheet.Texture) {
+          lastSurface[bgId] = bufId;
+          lastTexture[bgId] = Backgrounds2D[bufId]->RenderSprite.Sheet.Texture;
+          ImpLog(LogLevel::Debug, LogChannel::Render,
+                 "SGHD BG draw bank={} surface={} texture={}\n", bgId, bufId,
+                 lastTexture[bgId]);
+        }
+      }
       Backgrounds2D[bufId]->Render(layer);
     }
 
