@@ -10,6 +10,10 @@ class BlurEffect {
 
   BlurEffect();
   ~BlurEffect();
+  BlurEffect(const BlurEffect&) = delete;
+  BlurEffect& operator=(const BlurEffect&) = delete;
+  BlurEffect(BlurEffect&&) = delete;
+  BlurEffect& operator=(BlurEffect&&) = delete;
 
  private:
   Sprite BlurSprite;

@@ -14,7 +14,9 @@ MosaicEffect::MosaicEffect()
 }
 
 MosaicEffect::~MosaicEffect() {
-  if (Renderer) Renderer->FreeTexture(CaptureSprite.Sheet.Texture);
+  if (Renderer && CaptureSprite.Sheet.Texture != 0)
+    Renderer->FreeTexture(CaptureSprite.Sheet.Texture);
+  CaptureSprite.Sheet.Texture = 0;
 }
 
 void MosaicEffect::Init() {

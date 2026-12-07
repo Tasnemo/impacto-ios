@@ -4,6 +4,7 @@
 #include <numeric>
 #include "shader.h"
 #include "../../profile/game.h"
+#include "../../profile/sprites.h"
 #include "../../game.h"
 #include "../../log.h"
 #include "3d/scene.h"
@@ -1193,6 +1194,33 @@ void Renderer::CaptureScreencap(Sprite& sprite) {
 
   RectF viewport = Window->GetViewport();
 
+  // Keep the old dimensions until after deciding whether the capture texture
+  // can be reused. Capture sprites are commonly initialized with the design
+  // dimensions, while loaded sheets may have the same logical dimensions but
+  // must never be used as a render target.
+  const float oldDesignWidth = sprite.Sheet.DesignWidth;
+  const float oldDesignHeight = sprite.Sheet.DesignHeight;
+  const bool dimensionsChanged = oldDesignWidth != viewport.Width ||
+                                 oldDesignHeight != viewport.Height;
+
+  static ankerl::unordered_dense::set<uint32_t> loggedCaptureTextures;
+  const uint32_t oldTexture = sprite.Sheet.Texture;
+  std::string owningSheet;
+  for (const auto& [name, sheet] : Profile::SpriteSheets) {
+    if (sheet.Texture == oldTexture && oldTexture != 0) {
+      owningSheet = name;
+      break;
+    }
+  }
+  const bool textureBelongsToSheet = !owningSheet.empty();
+  if (oldTexture != 0 && loggedCaptureTextures.insert(oldTexture).second) {
+    ImpLog(LogLevel::Debug, LogChannel::Render,
+           "CaptureScreencap texture={} viewport=({}, {}) isSpriteSheet={} "
+           "sheet={}\n",
+           oldTexture, viewport.Width, viewport.Height, textureBelongsToSheet,
+           owningSheet.empty() ? "none" : owningSheet);
+  }
+
   sprite.Sheet.DesignWidth = viewport.Width;
   sprite.Sheet.DesignHeight = viewport.Height;
   sprite.Bounds = RectF{0.0f, 0.0f, viewport.Width, viewport.Height};
@@ -1208,18 +1236,14 @@ void Renderer::CaptureScreencap(Sprite& sprite) {
   glGetIntegerv(GL_TEXTURE_BINDING_2D, &prevTextureBinding);
 
   GLC::BindFramebuffer(GL_READ_FRAMEBUFFER, drawBuffer);
-  glBindTexture(GL_TEXTURE_2D, sprite.Sheet.Texture);
-
-  if (sprite.Sheet.DesignWidth != viewport.Width ||
-      sprite.Sheet.DesignHeight != viewport.Height) {
-    glDeleteTextures(1, &sprite.Sheet.Texture);
+  if (textureBelongsToSheet || dimensionsChanged || sprite.Sheet.Texture == 0) {
+    if (!textureBelongsToSheet && sprite.Sheet.Texture != 0)
+      glDeleteTextures(1, &sprite.Sheet.Texture);
     glGenTextures(1, &sprite.Sheet.Texture);
-    glBindTexture(GL_TEXTURE_2D, sprite.Sheet.Texture);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
-                    GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 16);
   }
+  glBindTexture(GL_TEXTURE_2D, sprite.Sheet.Texture);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
   glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 0, 0,
                    static_cast<GLsizei>(viewport.Width),

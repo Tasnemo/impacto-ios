@@ -9,6 +9,10 @@ class MosaicEffect {
  public:
   MosaicEffect();
   ~MosaicEffect();
+  MosaicEffect(const MosaicEffect&) = delete;
+  MosaicEffect& operator=(const MosaicEffect&) = delete;
+  MosaicEffect(MosaicEffect&&) = delete;
+  MosaicEffect& operator=(MosaicEffect&&) = delete;
 
   void Init();
 

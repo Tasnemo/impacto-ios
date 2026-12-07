@@ -21,6 +21,7 @@ BlurEffect::BlurEffect()
 void BlurEffect::Init() {
   if (BlurSprite.Sheet.Texture) {
     Renderer->FreeTexture(BlurSprite.Sheet.Texture);
+    BlurSprite.Sheet.Texture = 0;
   }
 
   Texture texture{};
@@ -30,7 +31,9 @@ void BlurEffect::Init() {
 }
 
 BlurEffect::~BlurEffect() {
-  if (Renderer) Renderer->FreeTexture(BlurSprite.Sheet.Texture);
+  if (Renderer && BlurSprite.Sheet.Texture != 0)
+    Renderer->FreeTexture(BlurSprite.Sheet.Texture);
+  BlurSprite.Sheet.Texture = 0;
 }
 
 void BlurEffect::Render(int iterations) {
