@@ -32,7 +32,12 @@ conventions live in `PLAN.md`; this file is the short state of play.
 - **Title chips:** START/LOAD/EXTRA/CONFIG rows at y 1/50/100/149 and HELP beside START.
   Dark text means normal; white text means selected.
 
-## In flight when this was written (background, may have finished)
+## Stopped by the user on 2026-12-07 (unmerged, pushed)
+- **agent-a `861bfd22`: Task V** (character sprite diagnostics). Logging is added; the real-data run has not been done. Resume: wait for CI on agent-a, run 600 steps, report the counts per PLAN.md Task V.
+- **agent-b `ab1e5914`: Metal M1** (shaders; 8 commits, the last being 'Give Metal shader entry points unique names'). The CI state is unknown. Resume: check CI on agent-b, read the diff stat, run one Codex review, then merge.
+- Neither is merged into thread-07d-real-data. All codex builder processes are stopped.
+
+## In flight when this was written (superseded by the section above) (background, may have finished)
 - **cxa, Task T (play to the end of SG00_01):** paced runs at 0.7 s/step.
   - Report: `scratchpad/impacto-ios-a.md`; worktree `../impacto-ios-a`.
 - **cxb, Metal M1 (shaders):** Vulkan GLSL → SPIR-V → MSL → metallib in CI.
