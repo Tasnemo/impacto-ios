@@ -13,6 +13,7 @@
 #include "text/dialoguepage.h"
 #include "audio/audiochannel.h"
 #include "audio/audiosystem.h"
+#include "log.h"
 
 namespace Impacto {
 
@@ -21,6 +22,7 @@ using namespace Impacto::Profile::ScriptVars;
 using namespace Impacto::Profile::Vm;
 
 bool Character2D::LoadSync(uint32_t charaId) {
+  Face = charaId;
   int fileId = charaId & 0xFFFF;
 
   Io::Stream* stream;
@@ -31,8 +33,6 @@ bool Character2D::LoadSync(uint32_t charaId) {
 
   if (Profile::Game::CharaIsMvl) {
     // MVL format
-    Face = charaId;
-
     err = Io::VfsOpen(MountPoint, fileId + 1, &stream);
     if (err != IoError_OK) return false;
 
@@ -106,8 +106,6 @@ bool Character2D::LoadSync(uint32_t charaId) {
     err = Io::VfsOpen("chara", fileId + 1, &stream);
     if (err != IoError_OK) return false;
 
-    Face = charaId;
-
     Position =
         glm::vec2(Profile::Game::DesignWidth, Profile::Game::DesignHeight) /
         2.0f;
@@ -174,15 +172,70 @@ void Character2D::UnloadSync() {
 }
 
 void Character2D::MainThreadOnLoad(bool result) {
-  CharaSpriteSheet.Texture = CharaTexture.Submit();
-  CharaSpriteSheet.DesignWidth = (float)CharaTexture.Width;
-  CharaSpriteSheet.DesignHeight = (float)CharaTexture.Height;
+  if (result) {
+    CharaSpriteSheet.Texture = CharaTexture.Submit();
+    CharaSpriteSheet.DesignWidth = (float)CharaTexture.Width;
+    CharaSpriteSheet.DesignHeight = (float)CharaTexture.Height;
+  } else {
+    CharaSpriteSheet.Texture = 0;
+    CharaSpriteSheet.DesignWidth = 0.0f;
+    CharaSpriteSheet.DesignHeight = 0.0f;
+  }
   CharaSprite.Sheet = CharaSpriteSheet;
   CharaSprite.BaseScale = glm::vec2(1.0f);
   CharaSprite.Bounds = RectF(0.0f, 0.0f, CharaSpriteSheet.DesignWidth,
                              CharaSpriteSheet.DesignHeight);
   Show = false;
   std::fill(Layers.begin(), Layers.end(), -1);
+
+  if (CheckLogConfig(LogLevel::Debug, LogChannel::Render)) {
+    int slot = -1;
+    for (int i = 0; i < std::ssize(Characters2D); ++i)
+      if (&Characters2D[i] == this) slot = i;
+    if (slot < 0)
+      for (int i = 0; i < std::ssize(SpeakerPortraits); ++i)
+        if (&SpeakerPortraits[i] == this) slot = i;
+    ImpLog(LogLevel::Debug, LogChannel::Render,
+           "SGHD CHAload complete slot={} chara={} success={} texture={} width={} height={}\n",
+           slot, Face & 0xFFFF, result ? 1 : 0, CharaSpriteSheet.Texture,
+           CharaTexture.Width, CharaTexture.Height);
+  }
+}
+
+void Character2D::LogRenderState(int slot, int layer) const {
+  if (!CheckLogConfig(LogLevel::Debug, LogChannel::Render)) return;
+
+  struct State {
+    int shown = -1;
+    uint32_t texture = 0;
+    int alpha = -1;
+    int priority = -1;
+    int layer = -1;
+    int x = 0, y = 0, width = 0, height = 0;
+    bool operator==(State const&) const = default;
+  };
+  static std::array<State, MaxCharacters2D> last{};
+  static std::array<bool, MaxCharacters2D> have{};
+  const State current{
+      Show && Status == LoadStatus::Loaded ? 1 : 0,
+      CharaSpriteSheet.Texture,
+      static_cast<int>(Tint.a * 256.0f),
+      Layers[0],
+      layer,
+      static_cast<int>(Position.x),
+      static_cast<int>(Position.y),
+      static_cast<int>(CharaSpriteSheet.DesignWidth * Scale.x),
+      static_cast<int>(CharaSpriteSheet.DesignHeight * Scale.y),
+  };
+  if (slot < 0 || slot >= static_cast<int>(MaxCharacters2D) ||
+      (have[slot] && last[slot] == current))
+    return;
+  have[slot] = true;
+  last[slot] = current;
+  ImpLog(LogLevel::Debug, LogChannel::Render,
+         "SGHD chara slot={} shown={} texture={} alpha={} priority={} layer={} boundsX={} boundsY={} boundsW={} boundsH={}\n",
+         slot, current.shown, current.texture, current.alpha, current.priority,
+         current.layer, current.x, current.y, current.width, current.height);
 }
 
 void Character2D::UpdateStatesToDraw() {

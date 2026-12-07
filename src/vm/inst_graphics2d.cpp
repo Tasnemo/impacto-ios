@@ -9,12 +9,31 @@
 #include "../mem.h"
 #include "../background2d.h"
 #include "../character2d.h"
+#include "../log.h"
 #include "../profile/vm.h"
 #include "../effects/wave.h"
 
 namespace Impacto {
 
 namespace Vm {
+
+static void LogCharaOperation(char const* name, int first, int second,
+                              int third = -1) {
+  if (!CheckLogConfig(LogLevel::Debug, LogChannel::Render)) return;
+  struct Event { int first = 0, second = 0, third = 0; };
+  static std::array<Event, 4> last{};
+  static std::array<bool, 4> have{};
+  int index = name[3] == 'l' ? 0 : name[3] == 's' ? 1 : name[3] == 'c' ? 2 : 3;
+  Event current{first, second, third};
+  if (have[index] && last[index].first == current.first &&
+      last[index].second == current.second && last[index].third == current.third)
+    return;
+  have[index] = true;
+  last[index] = current;
+  ImpLog(LogLevel::Debug, LogChannel::Render,
+         "SGHD {} slot={} chara={} buffer={} success=1 texture=0 width=0 height=0\n",
+         name, first, second, third);
+}
 
 using namespace Impacto::Profile::ScriptVars;
 using namespace Impacto::Profile::Vm;
@@ -211,6 +230,7 @@ VmInstruction(InstCHAload) {
   const size_t chaStructOffset = ScrWorkChaStructSize * actualBufId;
 
   const int chaBufId = ScrWork[SW_CHA1SURF + actualBufId];
+  LogCharaOperation("CHAload", chaBufId, characterId & 0xFFFF, actualBufId);
 
   switch (Characters2D[chaBufId].Status) {
     case LoadStatus::Unloaded:
@@ -245,6 +265,7 @@ VmInstruction(InstCHAswap) {
 
   srcBufferId = GetBufferId(srcBufferId);
   dstBufferId = GetBufferId(dstBufferId);
+  LogCharaOperation("CHAswap", srcBufferId, -1, dstBufferId);
 
   bool cha1fl = GetFlag(SF_CHA1DISP + srcBufferId);
   bool cha2fl = GetFlag(SF_CHA1DISP + dstBufferId);
@@ -304,6 +325,10 @@ VmInstruction(InstCHAcopy) {
 
   srcBufferId = GetBufferId(srcBufferId);
   dstBufferId = GetBufferId(dstBufferId);
+  const int sourceCharaId =
+      (ScrWork[SW_CHA1FACE + ScrWorkChaStructSize * srcBufferId] << 16) +
+      ScrWork[SW_CHA1NO + ScrWorkChaStructSize * srcBufferId];
+  LogCharaOperation("CHAcopy", dstBufferId, sourceCharaId & 0xFFFF, dstBufferId);
 
   int chaId = (ScrWork[SW_CHA1FACE + ScrWorkBgStructSize * srcBufferId] << 16) +
               ScrWork[SW_CHA1NO + ScrWorkBgStructSize * srcBufferId];
@@ -382,6 +407,8 @@ VmInstruction(InstCHArelease) {
   StartInstruction;
   PopExpression(bufferId);
   bufferId = GetBufferId(bufferId);
+  LogCharaOperation("CHArelease", ScrWork[SW_CHA1SURF + bufferId],
+                    ScrWork[SW_CHA1NO + ScrWorkChaStructSize * bufferId], bufferId);
   int surfId = ScrWork[SW_CHA1SURF + bufferId];
   ScrWork[SW_CHA1NO + ScrWorkChaStructSize * bufferId] = 0xFFFF;
   if (Characters2D[surfId].Status == LoadStatus::Loaded) {

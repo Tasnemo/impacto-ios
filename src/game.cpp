@@ -599,6 +599,9 @@ static void RenderMain() {
       for (int chaId = 0; chaId < std::ssize(Characters2D); chaId++) {
         int bufId = ScrWork[SW_CHA1SURF + chaId];
         Characters2D[bufId].UpdateState(chaId);
+        if (Profile::Vm::GameInstructionSet == Vm::InstructionSet::SGHD &&
+            CheckLogConfig(LogLevel::Debug, LogChannel::Render))
+          Characters2D[bufId].LogRenderState(bufId, layer);
         Characters2D[bufId].Render(layer);
       }
     }

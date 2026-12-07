@@ -73,6 +73,9 @@ class Character2D : public Loadable<Character2D, bool, uint32_t> {
   static void UpdateEyeMouth();
   void UpdateStatesToDraw();
 
+  // Emits the SGHD character visibility snapshot when render diagnostics are enabled.
+  void LogRenderState(int slot, int layer) const;
+
   void Render(int layer);
 
  protected:
