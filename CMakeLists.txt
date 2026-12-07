@@ -25,6 +25,29 @@ string(REGEX REPLACE "\\.$" "" APP_VERSION "${APP_VERSION}")
 
 project("impacto" VERSION ${APP_VERSION})
 
+include(FetchContent)
+
+option(IMPACTO_RENDERER_METAL "Build the native Metal renderer (iOS only)" OFF)
+if(IMPACTO_RENDERER_METAL AND NOT IMPACTO_IOS)
+    message(FATAL_ERROR "IMPACTO_RENDERER_METAL is supported on iOS only")
+endif()
+if(IMPACTO_IOS)
+    set(IMPACTO_RENDERER_METAL ON CACHE BOOL "Build the native Metal renderer (iOS only)" FORCE)
+endif()
+
+if(IMPACTO_RENDERER_METAL)
+    FetchContent_Declare(
+        metal_cpp
+        GIT_REPOSITORY https://github.com/apple/metal-cpp.git
+        GIT_TAG 9b4029d993648571595451f3b965c7c438fb7dc4
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_GetProperties(metal_cpp)
+    if(NOT metal_cpp_POPULATED)
+        FetchContent_Populate(metal_cpp)
+    endif()
+endif()
+
 # Host-only BC3 decode benchmark (Thread 09); opt-in so app/cross builds are unaffected.
 option(IMPACTO_BUILD_BC3_BENCHMARK "Build the asset-free BC3 decode benchmark" OFF)
 if(IMPACTO_BUILD_BC3_BENCHMARK)
@@ -38,7 +61,6 @@ if(IMPACTO_BUILD_BC3_BENCHMARK)
 endif()
 SET(APP_VERSION_SHORT)
 
-include(FetchContent)
 find_package(PkgConfig)
 
 if (EMSCRIPTEN)
@@ -982,6 +1004,17 @@ if (NOT DEFINED IMPACTO_DISABLE_OPENGL)
     )
 endif ()
 
+if(IMPACTO_RENDERER_METAL)
+    list(APPEND Impacto_Src
+        src/renderer/metal/window.cpp
+        src/renderer/metal/renderer.cpp
+    )
+    list(APPEND Impacto_Header
+        src/renderer/metal/window.h
+        src/renderer/metal/renderer.h
+    )
+endif()
+
 
 if (NOT DEFINED IMPACTO_DISABLE_OPENAL)
     find_package(OpenAL CONFIG REQUIRED)
@@ -1537,6 +1570,11 @@ endif()
 configure_file(src/config.h.in ${PROJECT_BINARY_DIR}/include/config.h)
 target_include_directories(impacto SYSTEM BEFORE PRIVATE ${Impacto_Include_Dirs})
 target_include_directories(impacto PRIVATE ${PROJECT_BINARY_DIR}/include)
+if(IMPACTO_RENDERER_METAL)
+    target_compile_definitions(impacto PRIVATE IMPACTO_RENDERER_METAL=1)
+    target_include_directories(impacto PRIVATE ${metal_cpp_SOURCE_DIR})
+    target_link_libraries(impacto PRIVATE Metal QuartzCore Foundation)
+endif()
 
 target_precompile_headers(impacto PRIVATE
     "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/src/pch.h>"

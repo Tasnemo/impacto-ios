@@ -135,6 +135,41 @@ jobs:
             ${{ env.VCPKG_ROOT }}/buildtrees/**/*.log
           retention-days: 14
 
+  metal:
+    name: Metal device compile
+    runs-on: macos-15
+    timeout-minutes: 300
+    env:
+      VCPKG_COMMIT: 62159a45e18f3a9ac0548628dcaf74fcb60c6ff9
+      VCPKG_ROOT: ${{ github.workspace }}/.tools/vcpkg
+      VCPKG_MAX_CONCURRENCY: 4
+      CMAKE_BUILD_PARALLEL_LEVEL: 3
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/.cache/vcpkg,readwrite
+    steps:
+      - uses: actions/checkout@v6
+      - name: Asset-free compatibility unit tests
+        run: python3 -m unittest discover -s tests/compat -v
+      - name: Install pinned CMake and Ninja
+        run: |
+          python3 -m venv .tools/cmake
+          .tools/cmake/bin/pip install cmake==3.31.10 ninja==1.13.0
+          echo "$GITHUB_WORKSPACE/.tools/cmake/bin" >> "$GITHUB_PATH"
+      - name: Bootstrap pinned vcpkg
+        run: |
+          git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
+          git -C "$VCPKG_ROOT" checkout "$VCPKG_COMMIT"
+          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+          mkdir -p .cache/vcpkg ci-build-metal/logs
+      - uses: actions/cache@v4
+        with:
+          path: .cache/vcpkg
+          key: ios-metal-${{ env.VCPKG_COMMIT }}-${{ hashFiles('ios/vcpkg.json', 'triplets/arm64-ios.cmake') }}
+          restore-keys: ios-metal-${{ env.VCPKG_COMMIT }}-
+      - name: Configure Metal device build
+        run: cmake --preset ci-release-ios -DIMPACTO_RENDERER_METAL=ON 2>&1 | tee ci-build-metal/logs/configure.log
+      - name: Build Metal device app
+        run: cmake --build --preset ci-release-ios 2>&1 | tee ci-build-metal/logs/build.log
+
   simulator:
     # Parked in Thread 09: the app builds for the simulator, but sealing the
     # installed bundle (codesign) still fails, so simctl cannot install it.
