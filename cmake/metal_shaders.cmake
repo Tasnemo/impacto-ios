@@ -2,7 +2,7 @@
 # This file is included only when IMPACTO_RENDERER_METAL is enabled.
 
 find_program(IMPACTO_GLSLANG_VALIDATOR glslangValidator
-    HINTS "${VCPKG_INSTALLED_DIR}/${VCPKG_HOST_TRIPLET}/tools/glslang"
+    HINTS "${VCPKG_INSTALLED_DIR}/${VCPKG_HOST_TRIPLET}/tools"
     REQUIRED)
 find_program(IMPACTO_SPIRV_CROSS spirv-cross
     HINTS "${VCPKG_INSTALLED_DIR}/${VCPKG_HOST_TRIPLET}/tools/spirv-cross"
