@@ -7,7 +7,7 @@ name: iOS ARM64
 
 on:
   push:
-    branches: [phase-04-ios-build, phase-03-sghd-implementation, thread-09-ios-rendering, thread-07d-real-data]
+    branches: [phase-04-ios-build, phase-03-sghd-implementation, thread-09-ios-rendering, thread-07d-real-data, agent-b]
   pull_request:
     branches: [master, phase-03-sghd-implementation]
   workflow_dispatch:
