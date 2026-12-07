@@ -37,11 +37,11 @@ root.TitleMenu = {
         "SghdTitleMenuHelp",
     },
     ItemSelectedSprites = {
-        "SghdTitleMenuStart",
-        "SghdTitleMenuLoad",
-        "SghdTitleMenuExtra",
-        "SghdTitleMenuConfig",
-        "SghdTitleMenuHelp",
+        "SghdTitleMenuStartSelected",
+        "SghdTitleMenuLoadSelected",
+        "SghdTitleMenuExtraSelected",
+        "SghdTitleMenuConfigSelected",
+        "SghdTitleMenuHelpSelected",
     },
 
     ItemEnabled = { 1, 0, 0, 0, 0 },
@@ -68,22 +68,29 @@ root.Sprites["SghdTitleBackground"] = {
     Bounds = { X = 0, Y = 0, Width = 1920, Height = 1080 },
 };
 
--- The five menu labels are independent opaque regions in TITLE_CHIP.DDS.
--- They are all drawn with the same tint; selection is the orange bar drawn
--- by the native SGHD title renderer. These are the regions measured from the
--- Steam atlas, not guessed PS3 coordinates.
+-- Title menu chips in TITLE_CHIP.DDS, verified by decoding the Steam atlas
+-- locally (round 15; only these numbers are kept). START/LOAD/EXTRA/CONFIG
+-- are stacked rows; HELP sits beside START. Each label exists twice: dark
+-- text (the normal Steam look) and white text (selected). The regions at
+-- y=511 that Task J used are the CONFIG/SYSTEM SAVE buttons of another menu.
+-- { normal x, y, selected x, y, w, h }
 local menuRegions = {
-    { 1930, 511, 276, 76 },
-    { 2245, 511, 249, 76 },
-    { 2533, 511, 249, 76 },
-    { 2341, 1,   179, 47 },
-    { 2542, 1,   179, 47 },
+    { 2140, 1,   1939, 1,   180, 47 },  -- START
+    { 2140, 50,  1939, 50,  180, 48 },  -- LOAD
+    { 2140, 100, 1939, 100, 180, 47 },  -- EXTRA
+    { 2140, 149, 1939, 149, 180, 48 },  -- CONFIG
+    { 2542, 1,   2341, 1,   180, 47 },  -- HELP
 };
 local menuNames = { "Start", "Load", "Extra", "Config", "Help" };
 for i, region in ipairs(menuRegions) do
+    root.Sprites["SghdTitleMenu" .. menuNames[i] .. "Selected"] = {
+        Sheet = "Title",
+        Bounds = { X = region[3], Y = region[4],
+                   Width = region[5], Height = region[6] },
+    };
     root.Sprites["SghdTitleMenu" .. menuNames[i]] = {
         Sheet = "Title",
         Bounds = { X = region[1], Y = region[2],
-                   Width = region[3], Height = region[4] },
+                   Width = region[5], Height = region[6] },
     };
 end

@@ -21,22 +21,33 @@ class SghdTitleVisualPreview(unittest.TestCase):
         self.assertIn('PreviewBackgroundSprite = "SghdTitleBackground"', text)
         self.assertIn('ItemSprites = {', text)
         self.assertIn('ItemSelectedSprites = {', text)
-        self.assertEqual(
-            set(re.findall(r'"SghdTitleMenu(\w+)"', text)),
-            set(("Start", "Load", "Extra", "Config", "Help")),
-        )
+        names = ("Start", "Load", "Extra", "Config", "Help")
+        self.assertEqual(set(re.findall(r'"SghdTitleMenu(\w+)"', text)),
+                         set(names) | {n + "Selected" for n in names})
 
     def test_menu_regions_fit_the_declared_title_sheet(self):
         text = TITLE.read_text(encoding="utf-8")
         regions = text.split("local menuRegions = {", 1)[1].split("};", 1)[0]
-        rows = re.findall(r"\{\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\s*\}", regions)
+        rows = re.findall(r"\{\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\s*\}",
+                          regions)
         self.assertEqual(len(rows), 5)
         for raw in rows:
-            left, top, width, height = map(int, raw)
+            nx, ny, sx, sy, width, height = map(int, raw)
             self.assertGreater(width, 0)
             self.assertGreater(height, 0)
-            self.assertLessEqual(left + width, 3072)
-            self.assertLessEqual(top + height, 1536)
+            for left, top in ((nx, ny), (sx, sy)):
+                self.assertLessEqual(left + width, 3072)
+                self.assertLessEqual(top + height, 1536)
+        # Round 15: verified against the decoded Steam atlas. START..CONFIG
+        # are stacked rows (y 1, 50, 100, 149); the y=511 regions are another
+        # menu's CONFIG/SYSTEM SAVE buttons and must not come back.
+        self.assertEqual([int(r[1]) for r in rows[:4]], [1, 50, 100, 149])
+        self.assertNotIn("511", regions)
+
+    def test_selected_art_only_for_the_selected_item(self):
+        renderer = RENDERER.read_text(encoding="utf-8")
+        self.assertIn("selected && item.SelectedSprite ? item.SelectedSprite : item.NormalSprite",
+                      renderer)
 
     def test_title_overlay_drawn_independently_of_script_draw_order(self):
         game = GAME.read_text(encoding="utf-8")

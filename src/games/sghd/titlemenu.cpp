@@ -165,11 +165,11 @@ void TitleMenu::Render() {
         selected ? glm::vec4(1.0f, 0.43f, 0.06f, 1.0f)
                  : glm::vec4(0.96f, 0.39f, 0.05f, 0.97f));
 
-    // The owner's side-by-side screenshots established that the right-hand
-    // column of atlas crops contains dark text on pale chips, matching the
-    // Steam title. The left column appeared white on gold in Round 8.
+    // Dark-text chips are the normal Steam look; the white-text chip marks
+    // the selected item. (Previously the selected art was drawn for every
+    // item whenever it existed.)
     std::optional<Sprite> const& sprite =
-        item.SelectedSprite ? item.SelectedSprite : item.NormalSprite;
+        selected && item.SelectedSprite ? item.SelectedSprite : item.NormalSprite;
     if (sprite) {
       // Keep hitboxes at their measured positions; offset only the art so
       // its left edge follows the orange stripe, like the Steam version.
