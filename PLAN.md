@@ -455,7 +455,7 @@ in its final message.
   `scratchpad\fetch_artifact.ps1 -Sha <sha> -Dest C:\impacto-testing\<dir>` after CI passes on
   the pushed branch.
 - CI: poll `https://api.github.com/repos/Tasnemo/impacto-ios/actions/runs?head_sha=<sha>` every
-  60 s with `Authorization: Bearer $env:IMPACTO_GH_TOKEN` (user env var). Never print the
+  60 s with `Authorization: Bearer <token>`, where the token is read in PowerShell with `[Environment]::GetEnvironmentVariable('IMPACTO_GH_TOKEN','User')`. It is a Windows user variable, so `$env:` is empty in builder shells (Task R got HTTP 401). The same applies to fetch_artifact.ps1: run it from PowerShell. Never print the
   token.
 - Before blaming the engine for a hang, check System log Kernel-Power events 88/42 (thermal
   sleep). The report fields system_sleep_events and thermal_events give these.
@@ -490,3 +490,22 @@ Round 17/18 log: "Encountered unrecognized token 0x14 in string", twice, around 
 3. Push agent-b, wait for CI, then do a real-data run (300 steps) and report the count of
    that error (expect 0) and messages_shown.
 Files owned: src/text/** and tests/compat/test_sghd_token_0x14.py.
+
+### Task R follow-up (cxa)
+c845c9d1 added diagnostics, but no real run happened (CI check got 401; see the token note in
+Builder conventions). Wait for CI on agent-a, fetch the build, and run 330 steps with
+-ScreenshotEvery 25. Report the brightness per screenshot, the state numbers at the
+transition, and the verdict (scripted or bug). If it is a bug, fix it.
+
+### Task S follow-up (cxb)
+Review of 2d6ff11d: no known SC3 table gives 0x14 a 2-byte argument (SC3Tools/MagesTools
+documents 0x13 as u16 and 0x15 as an expression, and omits 0x14). Treating it as u16 can eat
+two glyph bytes.
+- Settle this from the real script bytes, locally and numbers only:
+  - For each 0x14 occurrence in SG00_01's strings, report the next 4 bytes as categories only:
+    glyph (>=0x80 pair start), known token id, or terminator.
+  - Report whether the text decodes into valid glyphs with a 0-, 1- or 2-byte argument.
+- Implement the argument length the data supports. Make AddFlags and the Sc3Stream reader
+  (text.cpp ~116-151) tolerate it too.
+- Then do the real-data run (300 steps) after CI: report the error count (expect 0),
+  messages_shown, and whether glyph counts of the affected pages change.
