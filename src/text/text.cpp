@@ -63,6 +63,14 @@ int StringToken::Read(Vm::Sc3VmThread* ctx) {
       break;
     }
 
+    case STT_Present_0x14: {
+      Type = (StringTokenType)c;
+      Val_Uint16 = *ctx->GetIp();
+      ctx->IpOffset++;
+      bytesRead++;
+      break;
+    }
+
     case STT_SetColor: {
       Type = (StringTokenType)c;
       if (ColorTagIsUint8) {
@@ -114,7 +122,11 @@ int StringToken::Read(Vm::Sc3VmThread* ctx) {
 
 int StringToken::Read(Vm::Sc3Stream& stream) {
   uint8_t c = stream.ReadU8();
-  if (c == STT_Character) {
+  if (c == STT_Present_0x14) {
+    Type = (StringTokenType)c;
+    Val_Uint16 = stream.ReadU8();
+    return 2;
+  } else if (c == STT_Character) {
     ImpLog(LogLevel::Error, LogChannel::VM,
            "STT_Character encountered, uh oh...");
     Type = STT_EndOfString;
