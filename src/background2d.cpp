@@ -230,7 +230,7 @@ void Background2D::MainThreadOnLoad(bool result) {
 
   if (GameInstructionSet == Vm::InstructionSet::SGHD) {
     ImpLog(LogLevel::Debug, LogChannel::Render,
-           "SGHD BG load complete surface={} id={} texture={} width={} height={} solid={} success={}\n",
+           "SGHD BG load complete surface={} texture={} width={} height={} solid={} success={}\n",
            DebugSurfaceId, BgSprite.Sheet.Texture, BgTexture.Width,
            BgTexture.Height, BgTexture.Width == 1 && BgTexture.Height == 1 ? 1 : 0,
            result ? 1 : 0);
