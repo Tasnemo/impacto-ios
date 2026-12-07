@@ -230,9 +230,10 @@ void Background2D::MainThreadOnLoad(bool result) {
 
   if (GameInstructionSet == Vm::InstructionSet::SGHD) {
     ImpLog(LogLevel::Debug, LogChannel::Render,
-           "SGHD BG load complete surface={} texture={} width={} height={} success={}\n",
+           "SGHD BG load complete surface={} texture={} width={} height={} solid={} success={}\n",
            DebugSurfaceId, BgSprite.Sheet.Texture, BgTexture.Width,
-           BgTexture.Height, result ? 1 : 0);
+           BgTexture.Height, BgTexture.Width == 1 && BgTexture.Height == 1 ? 1 : 0,
+           result ? 1 : 0);
   }
 }
 
@@ -451,7 +452,11 @@ void Background2D::SetTransformState(int dispMode, BgTransformState state) {
     } break;
 
     default: {
-      RenderSprite.Bounds = RectF(0.0f, 0.0f, 0.0f, 0.0f);
+      // SGHD can carry packed/unknown display-mode values (for example 720)
+      // through a background swap.  Hiding the sprite here turns an otherwise
+      // valid loaded background into a black frame.  Keep the safe regular
+      // background transform, matching mode 0, until the mode is understood.
+      TransformState.Position = -state.Position;
     } break;
   }
 }
