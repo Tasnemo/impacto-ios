@@ -26,7 +26,7 @@ class MetalShaderPipelineContract(unittest.TestCase):
         self.assertIn('"${IMPACTO_METAL_SDK}" metal', cmake)
         self.assertIn('"${IMPACTO_METAL_SDK}" metallib', cmake)
         manifest = (ROOT / "ios/vcpkg.json").read_text(encoding="utf-8")
-        self.assertIn('"name": "glslang", "host": true', manifest)
+        self.assertIn('"name": "glslang", "features": ["tools"], "host": true', manifest)
         self.assertIn('"name": "spirv-cross", "host": true', manifest)
 
     def test_generated_bindings_and_bundle_are_wired(self):

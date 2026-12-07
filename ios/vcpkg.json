@@ -21,7 +21,7 @@
     "toml11",
     "freetype",
     "harfbuzz",
-    { "name": "glslang", "host": true },
+    { "name": "glslang", "features": ["tools"], "host": true },
     { "name": "spirv-cross", "host": true }
   ],
   "overrides": [

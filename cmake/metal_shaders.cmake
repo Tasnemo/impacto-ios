@@ -8,6 +8,9 @@ find_program(IMPACTO_SPIRV_CROSS spirv-cross
     HINTS "${VCPKG_INSTALLED_DIR}/${VCPKG_HOST_TRIPLET}/tools/spirv-cross"
     REQUIRED)
 find_program(IMPACTO_XCRUN xcrun REQUIRED)
+if(NOT VCPKG_HOST_TRIPLET)
+    set(VCPKG_HOST_TRIPLET arm64-osx)
+endif()
 if(CMAKE_OSX_SYSROOT MATCHES "iphonesimulator")
     set(IMPACTO_METAL_SDK iphonesimulator)
 else()
