@@ -532,3 +532,24 @@ two glyph bytes.
    gone or reduced), messages_shown and hang_detected.
 3. Separately, a docs update in docs/threads for rounds 11–18. Facts and numbers only: the
    thermal-sleep finding, the frame cap, the title menu, the bg reload fix, and the 0x14 token.
+
+## Track 2: native Metal backend (iOS). Milestone M0 (cxb): build a stub backend
+Goal of the track: a `src/renderer/metal/` backend on metal-cpp, modelled on
+`src/renderer/vulkan/`. Shaders: Vulkan GLSL -> SPIR-V -> MSL via SPIRV-Cross -> metallib,
+built on CI macOS. No Mac is available locally: every check runs on the CI macOS runner and
+the iOS Simulator.
+M0:
+1. Add a CMake option `IMPACTO_RENDERER_METAL` (default OFF), enabled for iOS only. Add a
+   `GraphicsApi::Metal` value and a Metal backend that implements every `IRenderer` virtual in
+   src/renderer/renderer.h as a logged no-op or minimal stub, plus window creation via
+   SDL3's Metal view (`SDL_Metal_CreateView`).
+2. Pull in metal-cpp as a pinned dependency (vcpkg port if one exists, else a pinned CMake
+   FetchContent with a hash). Follow metal-cpp ownership rules: `NS::TransferPtr` for
+   `new*`/`alloc` results, an autorelease pool per frame.
+3. CI: an extra iOS ARM64 configuration with `IMPACTO_RENDERER_METAL=ON` must compile and
+   link. Keep all existing jobs unchanged and green.
+4. Asset-free tests in tests/compat/test_metal_backend.py: the option exists, every renderer
+   virtual is overridden in the Metal class, and the CI job exists.
+Report: CI conclusion per job, and the count of virtuals implemented vs in renderer.h.
+Files owned: src/renderer/metal/**, CMakeLists.txt (Metal option block only),
+.github/workflows/desktop-ios.yml, vcpkg.json (if needed), tests/compat/test_metal_*.py.
