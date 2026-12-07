@@ -55,12 +55,19 @@ int StringToken::Read(Vm::Sc3VmThread* ctx) {
     case STT_SetTopMargin:
     case STT_SetLeftMargin:
     case STT_GetHardcodedValue:
-    case STT_Present_0x14:
     case STT_UnlockTip: {
       Type = (StringTokenType)c;
       Val_Uint16 = (*ctx->GetIp() << 8) | *(ctx->GetIp() + 1);
       ctx->IpOffset += 2;
       bytesRead += 2;
+      break;
+    }
+
+    case STT_Present_0x14: {
+      Type = (StringTokenType)c;
+      Val_Uint16 = *ctx->GetIp();
+      ctx->IpOffset++;
+      bytesRead++;
       break;
     }
 
@@ -115,7 +122,11 @@ int StringToken::Read(Vm::Sc3VmThread* ctx) {
 
 int StringToken::Read(Vm::Sc3Stream& stream) {
   uint8_t c = stream.ReadU8();
-  if (c == STT_Character) {
+  if (c == STT_Present_0x14) {
+    Type = (StringTokenType)c;
+    Val_Uint16 = stream.ReadU8();
+    return 2;
+  } else if (c == STT_Character) {
     ImpLog(LogLevel::Error, LogChannel::VM,
            "STT_Character encountered, uh oh...");
     Type = STT_EndOfString;

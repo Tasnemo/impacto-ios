@@ -1,4 +1,4 @@
-"""Task S regression: SC3 text token 0x14 consumes a big-endian u16."""
+"""Task S regression: SC3 text token 0x14 consumes one control byte."""
 
 from pathlib import Path
 import unittest
@@ -18,8 +18,8 @@ def decode_synthetic(data):
             tokens.append((token, None))
             return tokens, pos
         if token == 0x14:
-            tokens.append((token, int.from_bytes(data[pos:pos + 2], "big")))
-            pos += 2
+            tokens.append((token, data[pos]))
+            pos += 1
         elif token >= 0x80:
             tokens.append((0xFE, int.from_bytes(data[pos - 1:pos + 1], "big") & 0x7FFF))
             pos += 1
@@ -35,9 +35,14 @@ class SghdToken0x14(unittest.TestCase):
         self.assertIn("case STT_Present_0x14:", source)
 
     def test_token_preserves_following_glyph_and_terminator(self):
-        tokens, consumed = decode_synthetic(bytes((0x14, 0x12, 0x34, 0x80, 0x01, 0xFF)))
-        self.assertEqual(tokens, [(0x14, 0x1234), (0xFE, 1), (0xFF, None)])
-        self.assertEqual(consumed, 6)
+        tokens, consumed = decode_synthetic(bytes((0x14, 0x12, 0x80, 0x01, 0xFF)))
+        self.assertEqual(tokens, [(0x14, 0x12), (0xFE, 1), (0xFF, None)])
+        self.assertEqual(consumed, 5)
+
+    def test_stream_reader_consumes_one_control_byte(self):
+        source = (ROOT / "src/text/text.cpp").read_text(encoding="utf-8")
+        self.assertIn("Val_Uint16 = stream.ReadU8();", source)
+        self.assertIn("return 2;", source)
 
 
 if __name__ == "__main__":
