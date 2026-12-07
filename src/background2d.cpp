@@ -452,7 +452,11 @@ void Background2D::SetTransformState(int dispMode, BgTransformState state) {
     } break;
 
     default: {
-      RenderSprite.Bounds = RectF(0.0f, 0.0f, 0.0f, 0.0f);
+      // SGHD can carry packed/unknown display-mode values (for example 720)
+      // through a background swap.  Hiding the sprite here turns an otherwise
+      // valid loaded background into a black frame.  Keep the safe regular
+      // background transform, matching mode 0, until the mode is understood.
+      TransformState.Position = -state.Position;
     } break;
   }
 }

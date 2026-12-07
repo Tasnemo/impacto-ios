@@ -29,6 +29,11 @@ class SghdBlackFrameDiagnostics(unittest.TestCase):
         self.assertIn("solid={}", BACKGROUND)
         self.assertIn("BgTexture.Width == 1 && BgTexture.Height == 1", BACKGROUND)
 
+    def test_unknown_display_mode_keeps_loaded_background_visible(self):
+        self.assertIn("unknown display-mode values", BACKGROUND)
+        self.assertIn("TransformState.Position = -state.Position", BACKGROUND)
+        self.assertNotIn("RenderSprite.Bounds = RectF(0.0f, 0.0f, 0.0f, 0.0f);", BACKGROUND)
+
 
 if __name__ == "__main__":
     unittest.main()
