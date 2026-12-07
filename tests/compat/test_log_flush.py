@@ -35,6 +35,12 @@ class LogFlush(unittest.TestCase):
         phys = (ROOT / "src/io/physicalfilestream.h").read_text(encoding="utf-8")
         self.assertIn("void Flush() override { FileStream.flush(); }", phys)
 
+    def test_smoke_tool_reports_thermal_sleep(self):
+        smoke = (ROOT / "tools/sghd_windows_smoke.ps1").read_text(encoding="utf-8")
+        self.assertIn('"system_sleep_events" = Get-PowerEventCount $runStartedAt 42', smoke)
+        self.assertIn('"thermal_events" = Get-PowerEventCount $runStartedAt 88', smoke)
+        self.assertIn('ProviderName = "Microsoft-Windows-Kernel-Power"', smoke)
+
     def test_smoke_tool_does_not_double_press_on_title(self):
         smoke = (ROOT / "tools/sghd_windows_smoke.ps1").read_text(encoding="utf-8")
         self.assertIn("$timer.Elapsed.TotalSeconds + 4)", smoke)

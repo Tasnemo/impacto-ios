@@ -148,6 +148,18 @@ function Send-EnterUntilLogMarker([IntPtr]$window, [string]$path, [string]$patte
   throw "Timed out waiting for $description"
 }
 
+function Get-PowerEventCount([datetime]$since, [int]$id) {
+  try {
+    return @(Get-WinEvent -ErrorAction Stop -FilterHashtable @{
+      LogName = "System"; ProviderName = "Microsoft-Windows-Kernel-Power"
+      Id = $id; StartTime = $since }).Count
+  } catch [System.Exception] {
+    # "No events were found" is a normal, clean run.
+    if ($_.Exception.Message -match "No events were found") { return 0 }
+    return $null
+  }
+}
+
 function Capture-Window([IntPtr]$window, [string]$path) {
   # PrintWindow waits for the target to paint: on a frozen game it blocks,
   # which also stalled the hang detector (round 11: hang reported ~65 s late).
@@ -310,7 +322,8 @@ public static class SmokeWav {
 }
 '@
 
-$stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+$runStartedAt = Get-Date
+$stamp = $runStartedAt.ToString("yyyyMMdd-HHmmss")
 $outdir = Join-Path $EngineDir ("smoke-local-" + $stamp)
 New-Item -ItemType Directory -Path $outdir | Out-Null
 $logPath = Join-Path $outdir "impacto.log"
@@ -433,6 +446,12 @@ try {
     # > ~1 s: the tool's own sleep overran, so the stall reached beyond the game
     "tool_max_loop_gap_seconds" = $monitor.maxLoopGapSeconds
     "advance_steps_done" = $stepsDone
+    # Every long-run freeze in rounds 10-16 was the laptop sleeping on a
+    # critical thermal event (System log, Kernel-Power 88 then 42/107), not
+    # the engine. Count those events in this run's window so a hang report
+    # says so directly. Counts only; null when the log cannot be read.
+    "system_sleep_events" = Get-PowerEventCount $runStartedAt 42
+    "thermal_events" = Get-PowerEventCount $runStartedAt 88
     "audio_mode" = $Audio
     "run_seconds" = [math]::Round($timer.Elapsed.TotalSeconds, 1)
     "audio_device_errors" = ([regex]::Matches($log, "Could not create OpenAL device|Failed to create OpenAL context")).Count
