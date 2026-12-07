@@ -481,7 +481,9 @@ static void RenderMain() {
   }
   UI::GameSpecific::RenderEarlyMain();
 
-  if (Profile::Vm::GameInstructionSet == Vm::InstructionSet::SGHD) {
+  // Cost only when Debug render logging is on (Codex review of Task R).
+  if (Profile::Vm::GameInstructionSet == Vm::InstructionSet::SGHD &&
+      CheckLogConfig(LogLevel::Debug, LogChannel::Render)) {
     // SGHD can make a valid texture invisible through a bank flag, priority,
     // fade/mask state, or a later full-screen effect. Keep this compact and
     // change-only so a long real-data run remains diagnosable.
