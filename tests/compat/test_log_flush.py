@@ -15,6 +15,20 @@ class LogFlush(unittest.TestCase):
         self.assertLess(body.index("FileLogStream->Write("),
                         body.index("FileLogStream->Flush();"))
 
+    def test_log_stream_is_locked_and_reentry_safe(self):
+        # The watchdog thread logs concurrently with the main thread, and a
+        # failing Write logs through ImpLog back into LogToFile.
+        log = (ROOT / "src/log.cpp").read_text(encoding="utf-8")
+        body = log[log.index("void LogToFile"):]
+        body = body[:body.index("\n}\n")]
+        self.assertIn("static std::mutex FileLogMutex;", log)
+        self.assertLess(body.index("if (inLogToFile) return;"),
+                        body.index("std::lock_guard<std::mutex> lock(FileLogMutex);"))
+        self.assertLess(body.index("std::lock_guard<std::mutex> lock(FileLogMutex);"),
+                        body.index("FileLogStream->Write("))
+        self.assertEqual(log.count("FileLogStream.reset("), 2)
+        self.assertEqual(log.count("lock(FileLogMutex)"), 4)
+
     def test_streams_expose_flush(self):
         stream = (ROOT / "src/io/stream.h").read_text(encoding="utf-8")
         self.assertIn("virtual void Flush() {}", stream)

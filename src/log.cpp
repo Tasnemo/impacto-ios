@@ -1,5 +1,6 @@
 #include <time.h>
 #include <cstdarg>
+#include <mutex>
 
 #include <fmt/chrono.h>
 #include <SDL3/SDL_log.h>
@@ -13,6 +14,9 @@ namespace Impacto {
 
 static SDL_LogOutputFunction DefaultLoggingFunction = nullptr;
 static std::unique_ptr<Io::Stream> FileLogStream = nullptr;
+// The watchdog thread logs too: serialize every use of the file stream.
+// Never hold it while calling ImpLog (LogToFile takes it: self-deadlock).
+static std::mutex FileLogMutex;
 
 bool CheckLogConfig(LogLevel level, LogChannel channel) {
   const auto& commonSettings = UserConfig::CommonSettings;
@@ -75,13 +79,23 @@ void ImpLogImpl(LogLevel level, LogChannel channel, fmt::string_view format,
 
 void LogToFile(void* userdata, [[maybe_unused]] int category,
                SDL_LogPriority priority, const char* message) {
-  if (!FileLogStream) return;
   static constexpr const char* SDL_priority_prefixes[] = {
       "INVALID", "TRACE", "VERBOSE", "DEBUG",
       "INFO",    "WARN",  "ERROR",   "CRITICAL"};
 
   std::string logBuf =
       fmt::format("{:s}: {:s}\n", SDL_priority_prefixes[priority], message);
+  // A failing Write logs its own error through ImpLog, which lands here
+  // again on this thread: drop that nested line instead of self-deadlocking
+  // on the mutex (or, before the mutex, recursing without end).
+  static thread_local bool inLogToFile = false;
+  if (inLogToFile) return;
+  inLogToFile = true;
+  struct ClearFlag {
+    ~ClearFlag() { inLogToFile = false; }
+  } clearFlag;
+  std::lock_guard<std::mutex> lock(FileLogMutex);
+  if (!FileLogStream) return;
   FileLogStream->Write(logBuf.data(), logBuf.size());
   // Flush every line: the log is small, and tools that watch it (the Windows
   // smoke test's title steps and hang detector) must see lines when they are
@@ -118,14 +132,20 @@ void SetSDLLogger(SDL_LogOutputFunction loggingFunction) {
 void LogInitFile() {
   if (UserConfig::CommonSettings.LogFile.empty() ||
       !UserConfig::CommonSettings.LoggingToFile) {
+    std::lock_guard<std::mutex> lock(FileLogMutex);
     FileLogStream.reset();
     return;
   }
 
   using CF = Io::PhysicalFileStream::CreateFlagsMode;
   Io::Stream* stream;
-  if (!FileLogStream ||
-      FileLogStream->Meta.FileName != UserConfig::CommonSettings.LogFile) {
+  bool reopen;
+  {
+    std::lock_guard<std::mutex> lock(FileLogMutex);
+    reopen = !FileLogStream ||
+             FileLogStream->Meta.FileName != UserConfig::CommonSettings.LogFile;
+  }
+  if (reopen) {
     IoError err = Io::PhysicalFileStream::Create(
         UserConfig::CommonSettings.LogFile, &stream,
         CF::CREATE | CF::CREATE_DIRS | CF::WRITE | CF::UNBUFFERED |
@@ -135,6 +155,7 @@ void LogInitFile() {
              "Failed to open save file for writing\n");
       return;
     }
+    std::lock_guard<std::mutex> lock(FileLogMutex);
     FileLogStream.reset(stream);
   }
 }
