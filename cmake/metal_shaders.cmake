@@ -1,16 +1,21 @@
 # Build the Vulkan shader sources through SPIR-V and into iOS Metal libraries.
 # This file is included only when IMPACTO_RENDERER_METAL is enabled.
 
-find_program(IMPACTO_GLSLANG_VALIDATOR glslangValidator
-    HINTS "${VCPKG_INSTALLED_DIR}/${VCPKG_HOST_TRIPLET}/tools"
-    REQUIRED)
-find_program(IMPACTO_SPIRV_CROSS spirv-cross
-    HINTS "${VCPKG_INSTALLED_DIR}/${VCPKG_HOST_TRIPLET}/tools/spirv-cross"
-    REQUIRED)
-find_program(IMPACTO_XCRUN xcrun REQUIRED)
 if(NOT VCPKG_HOST_TRIPLET)
     set(VCPKG_HOST_TRIPLET arm64-osx)
 endif()
+set(IMPACTO_VCPKG_HOST_TOOL_ROOTS
+    "${VCPKG_INSTALLED_DIR}/${VCPKG_HOST_TRIPLET}/tools"
+    "${VCPKG_ROOT}/installed/${VCPKG_HOST_TRIPLET}/tools"
+    "${VCPKG_ROOT}/packages/glslang_${VCPKG_HOST_TRIPLET}/tools"
+    "${VCPKG_ROOT}/packages/spirv-cross_${VCPKG_HOST_TRIPLET}/tools")
+find_program(IMPACTO_GLSLANG_VALIDATOR glslangValidator
+    HINTS ${IMPACTO_VCPKG_HOST_TOOL_ROOTS}
+    REQUIRED)
+find_program(IMPACTO_SPIRV_CROSS spirv-cross
+    HINTS ${IMPACTO_VCPKG_HOST_TOOL_ROOTS}
+    REQUIRED)
+find_program(IMPACTO_XCRUN xcrun REQUIRED)
 if(CMAKE_OSX_SYSROOT MATCHES "iphonesimulator")
     set(IMPACTO_METAL_SDK iphonesimulator)
 else()
