@@ -136,7 +136,10 @@ function Send-EnterUntilLogMarker([IntPtr]$window, [string]$path, [string]$patte
   while ($timer.Elapsed.TotalSeconds -lt $deadline) {
     if ((Read-Log $path) -match $pattern) { return $timer.Elapsed.TotalSeconds }
     Send-SafeEnter $window
-    $retryAt = [Math]::Min($deadline, $timer.Elapsed.TotalSeconds + 1.5)
+    # 4 s, not 1.5 s: a retry sent while the game is still reacting to the
+    # previous press lands on the next screen (round 14: the press-start retry
+    # selected START, so the title menu was never on screen for its capture).
+    $retryAt = [Math]::Min($deadline, $timer.Elapsed.TotalSeconds + 4)
     while ($timer.Elapsed.TotalSeconds -lt $retryAt) {
       if ((Read-Log $path) -match $pattern) { return $timer.Elapsed.TotalSeconds }
       Start-Sleep -Milliseconds 250
@@ -345,7 +348,9 @@ try {
 
   if ($Screenshots) { Capture-Window $handle (Join-Path $outdir "01-press-enter.png") }
   [void](Send-EnterUntilLogMarker $handle $logPath "TitleMenu: press start" $timer $TitleWaitSeconds "TitleMenu: press start")
-  if ($Screenshots) { Capture-Window $handle (Join-Path $outdir "02-title-menu.png") }
+  # The menu fades in after press start (SW_TITLEDISPCT counts to 32): give it
+  # time so 02 shows the menu, not a half-faded frame.
+  if ($Screenshots) { Start-Sleep -Milliseconds 2500; Capture-Window $handle (Join-Path $outdir "02-title-menu.png") }
   [void](Send-EnterUntilLogMarker $handle $logPath "TitleMenu: main menu choice" $timer $GameplayWaitSeconds "START selection")
   $monitor = Start-ProgressMonitor $logPath $timer $handle
   if (!(Wait-WithHangDetection $monitor $timer $GameplayWaitSeconds $HangSeconds)) {

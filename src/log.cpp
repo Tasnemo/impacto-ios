@@ -83,6 +83,11 @@ void LogToFile(void* userdata, [[maybe_unused]] int category,
   std::string logBuf =
       fmt::format("{:s}: {:s}\n", SDL_priority_prefixes[priority], message);
   FileLogStream->Write(logBuf.data(), logBuf.size());
+  // Flush every line: the log is small, and tools that watch it (the Windows
+  // smoke test's title steps and hang detector) must see lines when they are
+  // logged, not when the fstream buffer happens to fill. It also keeps the
+  // last lines before a crash or freeze.
+  FileLogStream->Flush();
 }
 
 void SDLLogger(void* userdata, [[maybe_unused]] int category,

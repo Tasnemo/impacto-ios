@@ -26,6 +26,8 @@ class Stream {
     assert(false && "Write not implemented for this stream");
     return IoError_Fail;
   }
+  // Push buffered writes to the OS. No-op for streams without a write buffer.
+  virtual void Flush() {}
   virtual IoError Duplicate(Stream** outStream) = 0;
 };
 
