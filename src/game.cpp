@@ -489,7 +489,7 @@ static void RenderMain() {
     static bool haveBankState = false;
     std::array<std::array<int, 12>, 8> bankState{};
     for (int bank = 0; bank < std::ssize(Backgrounds); bank++) {
-      const int offset = ScrWorkBgStructSize * bank;
+      const int offset = Profile::Vm::ScrWorkBgStructSize * bank;
       const int surface = ScrWork[SW_BG1SURF + bank];
       const auto surfaceIt = Backgrounds2D.find(surface);
       const int texture = surfaceIt != Backgrounds2D.end() &&
@@ -508,7 +508,7 @@ static void RenderMain() {
           ScrWork[SW_BG1MASKNO + offset],
           ScrWork[SW_BG1DISPMODE + offset],
           ScrWork[SW_BG1ALPHA + offset] +
-              ScrWork[SW_BG1ALPHA_OFS + ScrWorkBgOffsetStructSize * bank],
+              ScrWork[SW_BG1ALPHA_OFS + Profile::Vm::ScrWorkBgOffsetStructSize * bank],
           texture,
       };
       if (!haveBankState || bankState[bank] != lastBank[bank]) {
