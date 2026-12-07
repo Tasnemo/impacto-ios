@@ -1,7 +1,15 @@
 # Handoff: STEINS;GATE (Steam, profile sghd) → iOS via impacto
 
 Updated 2026-12-07. Branch `thread-07d-real-data` (master untouched). Task details and
-conventions live in `PLAN.md`; this file is the short state of play.
+conventions live in `PLAN.md`; this file is the short state of play. Dated history: [progress-log.md](progress-log.md).
+
+## Progress toward the goal (rough)
+| Track | Done | Where it stands |
+|---|---|---|
+| Windows, real Steam data | ~70% | Boot → title → story through SG01_03 (865 messages, 0 hangs, 0 thermal events). Open: sprites unverified, Phone/Encyclopedia stubs, 6 movies skipped, save/load and config unchecked |
+| iOS build (GLES) | ~40% | ARM64 CI build green; never run on a device |
+| Metal backend | ~10% | M0 of M0–M8 merged; M1 (shaders) written, but its iOS CI is red |
+| Device bring-up | 0% | Needs the user's iPhone/iPad model and a sideload |
 
 ## Goal and stages
 | Stage | State |
@@ -37,13 +45,13 @@ conventions live in `PLAN.md`; this file is the short state of play.
 - **agent-b `ab1e5914`: Metal M1** (shaders; 8 commits, the last being 'Give Metal shader entry points unique names'). The CI state is unknown. Resume: check CI on agent-b, read the diff stat, run one Codex review, then merge.
 - Neither is merged into thread-07d-real-data. All codex builder processes are stopped.
 
-## In flight when this was written (superseded by the section above) (background, may have finished)
-- **cxa, Task T (play to the end of SG00_01):** paced runs at 0.7 s/step.
-  - Report: `scratchpad/impacto-ios-a.md`; worktree `../impacto-ios-a`.
-- **cxb, Metal M1 (shaders):** Vulkan GLSL → SPIR-V → MSL → metallib in CI.
-  - Report: `scratchpad/impacto-ios-b.md`; worktree `../impacto-ios-b`.
-- Pick-up procedure:
-  1. Read the report and `git diff --stat`.
+## CI on the stopped branches (checked 2026-12-07)
+- agent-a `861bfd22` (Task V): Desktop Windows **success**. Next: go straight to the real-data
+  run (600 steps). Worktree `../impacto-ios-a`.
+- agent-b `ab1e5914` (Metal M1): iOS ARM64 **failure**. Next: read the failing step's
+  annotations and fix the iOS build before any review or merge. Worktree `../impacto-ios-b`.
+- Pick-up procedure for both:
+  1. Read the report (`scratchpad/impacto-ios-a.md` / `-b.md`) and `git diff --stat`.
   2. Run one Codex review.
   3. Merge, and check CI is green.
 
