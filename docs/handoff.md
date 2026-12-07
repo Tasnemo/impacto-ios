@@ -10,11 +10,11 @@ conventions live in `PLAN.md`; this file is the short state of play.
 | Steam data: archives, charset, scripts, bg, voices, BGM | Done |
 | Boot → title → START → SG00_01 on real data | Done |
 | Title screen and menu | Matches Steam (chips verified against the atlas); per-item actions unchecked |
-| Dialogue, wrap, voices, audio | Working; 250 messages in one run, 0 clipped samples |
+| Dialogue, wrap, voices, audio | Working; 865 messages in one run (2000 steps at 0.7 s), 0 clipped samples |
 | Long-run stability | Done: 60 fps cap (`src/main.cpp`), ~1% CPU, 0 thermal events since |
 | Backgrounds through SG00_01 | Reload fix (Task Q) and mode-720 fix (Task R) merged; dark frames left are scripted fades |
 | **Character sprites** | **Not verified.** No log or check exists yet (see Next 1) |
-| End of SG00_01 | Not yet reached; Task T is running |
+| End of SG00_01 | **Done**: one run continued through SG01_01 → SG01_02 → SG01_03 (865 messages, no hang, 0 thermal events). Remaining issues: stubs Phone 12, SystemMes 7, Encyclopedia 1; 6 movies skipped |
 | Movies (Bink 2), phone, encyclopedia, save/load, config | Stubs or skipped |
 | Metal backend (Track 2) | M0 merged (stub, `IMPACTO_RENDERER_METAL`, default OFF); M1 shaders running |
 | Real device | Not started. User has an iPhone/iPad only (no Mac); model still unknown |
@@ -48,7 +48,7 @@ conventions live in `PLAN.md`; this file is the short state of play.
      surface, texture, success) and per-frame chara draw (slot, texture, alpha, bounds).
    - In a real run: count loads vs draws. Also measure the change in screenshot brightness in
      the centre column versus the background-only frame.
-2. Finish Task T: reach the next script after SG00_01. Fix blockers, most likely the
+2. Task T is done (SG01_03 reached). Next is Task U: the
    Phone/Encyclopedia stubs (Task U).
 3. Metal M2 (window, drawable, first clear) → M8 (input and polish). The table is in the plan
    file, and the device model sets Metal 3 vs 4.
