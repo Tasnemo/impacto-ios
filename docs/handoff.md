@@ -1,4 +1,76 @@
-# Project Handoff
+# Handoff: STEINS;GATE (Steam, profile sghd) → iOS via impacto
+
+Updated 2026-12-07. Branch `thread-07d-real-data` (master untouched). Task details and
+conventions live in `PLAN.md`; this file is the short state of play.
+
+## Goal and stages
+| Stage | State |
+|---|---|
+| CI builds: Windows, Linux, iOS ARM64 (GLES) | Green on every merge |
+| Steam data: archives, charset, scripts, bg, voices, BGM | Done |
+| Boot → title → START → SG00_01 on real data | Done |
+| Title screen and menu | Matches Steam (chips verified against the atlas); per-item actions unchecked |
+| Dialogue, wrap, voices, audio | Working; 250 messages in one run, 0 clipped samples |
+| Long-run stability | Done: 60 fps cap (`src/main.cpp`), ~1% CPU, 0 thermal events since |
+| Backgrounds through SG00_01 | Reload fix (Task Q) and mode-720 fix (Task R) merged; dark frames left are scripted fades |
+| **Character sprites** | **Not verified.** No log or check exists yet (see Next 1) |
+| End of SG00_01 | Not yet reached; Task T is running |
+| Movies (Bink 2), phone, encyclopedia, save/load, config | Stubs or skipped |
+| Metal backend (Track 2) | M0 merged (stub, `IMPACTO_RENDERER_METAL`, default OFF); M1 shaders running |
+| Real device | Not started. User has an iPhone/iPad only (no Mac); model still unknown |
+
+## Key findings (don't re-learn these)
+- **"Freezes" were the laptop sleeping on critical thermal events** (System log Kernel-Power
+  88 → 42/107), not the engine. The smoke report now has `system_sleep_events` and
+  `thermal_events`. The root heat source was the uncapped render loop (VSync off).
+- **Text token 0x14 has a 1-byte argument.** All 24 occurrences in SG00_01 resync to a known
+  token after 1 byte.
+- **SGHD maps logical bg banks onto reused surfaces.** Reload decisions use the surface's own
+  `LoadedBackgroundId` (SGHD only).
+- **Unknown bg display modes (e.g. 720)** now keep the regular transform instead of zero
+  bounds.
+- **Title chips:** START/LOAD/EXTRA/CONFIG rows at y 1/50/100/149 and HELP beside START.
+  Dark text means normal; white text means selected.
+
+## In flight when this was written (background, may have finished)
+- **cxa, Task T (play to the end of SG00_01):** paced runs at 0.7 s/step.
+  - Report: `scratchpad/impacto-ios-a.md`; worktree `../impacto-ios-a`.
+- **cxb, Metal M1 (shaders):** Vulkan GLSL → SPIR-V → MSL → metallib in CI.
+  - Report: `scratchpad/impacto-ios-b.md`; worktree `../impacto-ios-b`.
+- Pick-up procedure:
+  1. Read the report and `git diff --stat`.
+  2. Run one Codex review.
+  3. Merge, and check CI is green.
+
+## Next
+1. **Character sprite check (new task):**
+   - Add change-only Debug logs, numbers only, for CHAload/CHAswap/CHArelease (slot, id,
+     surface, texture, success) and per-frame chara draw (slot, texture, alpha, bounds).
+   - In a real run: count loads vs draws. Also measure the change in screenshot brightness in
+     the centre column versus the background-only frame.
+2. Finish Task T: reach the next script after SG00_01. Fix blockers, most likely the
+   Phone/Encyclopedia stubs (Task U).
+3. Metal M2 (window, drawable, first clear) → M8 (input and polish). The table is in the plan
+   file, and the device model sets Metal 3 vs 4.
+4. Device bring-up: sideloading the CI .ipa and copying data in via the Files app. The user
+   does the Apple ID steps.
+5. REA (reverse-engineer-anything): the user has not installed it yet. The setup command is
+   `npx -y rea-agents@latest setup`, run by the user. Decompiling the Steam exe needs the
+   user's OK every time.
+
+## Rules that stay in force
+- Claude orchestrates: builders (cxa = GPT #1, cxb = GPT #2) do the code, runs and CI
+  watching. There is one Codex review per change.
+- No game text, images or file contents in commits, prompts or logs. Numbers only.
+- Smoke runs are silent (`-Audio Capture`).
+- The token is the user env var `IMPACTO_GH_TOKEN`. Read it with
+  `[Environment]::GetEnvironmentVariable(...,'User')` and never print it.
+- Commit only when `python -m unittest discover -s tests/compat` passes.
+- Leave `sghd-census.txt` and `sghd-context.txt` untouched.
+
+---
+
+# Earlier handoff notes (rounds 6–10)
 
 ## Current Milestone
 Thread 09, iOS rendering (Medium), branch `thread-09-ios-rendering` (from
