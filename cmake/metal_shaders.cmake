@@ -6,11 +6,11 @@ if(NOT VCPKG_HOST_TRIPLET)
 endif()
 set(IMPACTO_VCPKG_HOST_TOOL_ROOTS
     "${VCPKG_INSTALLED_DIR}/${VCPKG_HOST_TRIPLET}/tools"
-    "${VCPKG_ROOT}/installed/${VCPKG_HOST_TRIPLET}/tools"
-    "${VCPKG_ROOT}/packages/glslang_${VCPKG_HOST_TRIPLET}/tools"
-    "${VCPKG_ROOT}/packages/glslang_${VCPKG_HOST_TRIPLET}/tools/glslang"
-    "${VCPKG_ROOT}/packages/spirv-cross_${VCPKG_HOST_TRIPLET}/tools"
-    "${VCPKG_ROOT}/packages/spirv-cross_${VCPKG_HOST_TRIPLET}/tools/spirv-cross")
+    "$ENV{VCPKG_ROOT}/installed/${VCPKG_HOST_TRIPLET}/tools"
+    "$ENV{VCPKG_ROOT}/packages/glslang_${VCPKG_HOST_TRIPLET}/tools"
+    "$ENV{VCPKG_ROOT}/packages/glslang_${VCPKG_HOST_TRIPLET}/tools/glslang"
+    "$ENV{VCPKG_ROOT}/packages/spirv-cross_${VCPKG_HOST_TRIPLET}/tools"
+    "$ENV{VCPKG_ROOT}/packages/spirv-cross_${VCPKG_HOST_TRIPLET}/tools/spirv-cross")
 find_program(IMPACTO_GLSLANG_VALIDATOR glslangValidator
     HINTS ${IMPACTO_VCPKG_HOST_TOOL_ROOTS}
     REQUIRED)
