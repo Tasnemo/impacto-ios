@@ -106,6 +106,9 @@ void GLWindow::TryCreateGL(GraphicsApi api) {
       SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
                           SDL_GL_CONTEXT_PROFILE_ES);
       break;
+
+    case GfxApi_Metal:
+      return;
   }
 #if IMPACTO_GL_DEBUG
   contextFlags |= SDL_GL_CONTEXT_DEBUG_FLAG;
@@ -164,6 +167,8 @@ void GLWindow::Init() {
       TryCreateGL(GfxApi_ForceNativeGLES);
       TryCreateGL(GfxApi_ForceDesktopGLES);
       TryCreateGL(GfxApi_GL);
+      break;
+    case GfxApi_Metal:
       break;
   }
 

@@ -12,10 +12,18 @@
 #include "opengl/window.h"
 #include "vulkan/window.h"
 #include "dx9/window.h"
+#ifdef IMPACTO_RENDERER_METAL
+#include "metal/window.h"
+#endif
 
 namespace Impacto {
 
 void InitWindow() {
+#ifdef IMPACTO_RENDERER_METAL
+  Window = new Metal::MetalWindow();
+  Window->Init();
+  return;
+#endif
   switch (UserConfig::AdvancedSettings.ActiveRenderer) {
 #ifndef IMPACTO_DISABLE_OPENGL
     case RendererType::OpenGL:

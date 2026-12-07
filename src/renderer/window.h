@@ -33,7 +33,8 @@ enum GraphicsApi {
   // Forces the use of a GLES driver (e.g. ANGLE on Windows)
   GfxApi_ForceNativeGLES,
   // Forces GLES context on desktop GL driver
-  GfxApi_ForceDesktopGLES
+  GfxApi_ForceDesktopGLES,
+  GfxApi_Metal
 };
 
 class BaseWindow {

@@ -13,12 +13,19 @@
 #ifndef IMPACTO_DISABLE_DX9
 #include "dx9/renderer.h"
 #endif
+#ifdef IMPACTO_RENDERER_METAL
+#include "metal/renderer.h"
+#endif
 
 #include <numeric>
 
 namespace Impacto {
 
 void CreateRenderer() {
+#ifdef IMPACTO_RENDERER_METAL
+  Renderer = new Metal::Renderer();
+  return;
+#endif
   switch (UserConfig::AdvancedSettings.ActiveRenderer) {
 #ifndef IMPACTO_DISABLE_OPENGL
     case RendererType::OpenGL:
