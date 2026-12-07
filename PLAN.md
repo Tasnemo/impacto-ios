@@ -388,3 +388,36 @@ The work:
    watchdog regardless.
 3. Synthetic tests only: the static presence of the watchdog and its phases, and any bounded
    loop you add.
+
+## Task N3 (cxb): the title texture is overwritten by a screen capture. Owns `src/renderer/opengl/renderer.cpp` `CaptureScreencap`, `src/effects/{blur,mosaic}.cpp/.h`, the title-sheet diagnostics in `src/profile/sprites.cpp`, and new `tests/compat/test_screencap_texture_ownership.py`
+Round 13 (build `4ca0c190`):
+- `SGHD TitleTexture archive=system entry=30 success=true fourcc=DXT5 decoded=(3072,1536)
+  texture=4 alphaCoverage=100.000 meanAlpha=255`. The atlas is fine and fully opaque in
+  (0,0,1920,1080).
+- The title screenshot is nearly identical to a gameplay screenshot of the same story scene:
+  mean abs RGB diff 6.5 per pixel over the top area. So the "title" texture (GL name 4) shows
+  the story frame.
+
+Leads to verify, and fix what is confirmed:
+1. **`Renderer::CaptureScreencap` (opengl/renderer.cpp ~1190–1230)** sets
+   `sprite.Sheet.DesignWidth/Height = viewport` BEFORE comparing them to the viewport. The
+   regenerate branch is dead, so it always `glCopyTexImage2D`s into whatever
+   `sprite.Sheet.Texture` holds.
+2. **Stale GL texture names in effects:**
+   - `Mosaic` (mosaic.cpp ~17) and `Blur` (blur.cpp ~22–33) `FreeTexture` their capture
+     texture in the destructor or on re-init, but a copy or the old member can keep the
+     freed name.
+   - If GL later reuses that name for the Title sheet (4), the next capture copies the screen
+     into the title texture.
+   - Check for copies of these objects (copy constructors, temporaries, vector reallocation),
+     and whether the effect is init'd before `LoadSpritesheets`.
+3. **Add a Debug log in `CaptureScreencap`** (numbers only, once per distinct texture id):
+   texture id, viewport size, and whether that id equals any `Profile::SpriteSheets` texture
+   (log the sheet name, e.g. "Title"). That proves the alias on the next real run.
+4. **Fix:**
+   - Effects own their texture safely: zero the member after `FreeTexture`; delete copy, or
+     make it move-only.
+   - Make `CaptureScreencap` refuse to write into a texture that belongs to a loaded sprite
+     sheet: create a new one instead.
+   - Fix the dead regenerate check by comparing the old dims first.
+   - Mind other games (CHLCC/CCLCC call `CaptureScreencap` too); keep their behaviour.
