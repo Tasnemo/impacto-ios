@@ -572,3 +572,21 @@ M0 is merged at e202ef76.
 Report labelled: shaders_found, msl_generated, metallib_functions, ci per job.
 Files owned: CMakeLists.txt (Metal block), cmake/metal_shaders.cmake (new),
 src/renderer/metal/**, .github/workflows/desktop-ios.yml, vcpkg.json, tests/compat/test_metal_*.py.
+
+## Task V (cxa): verify that character sprites display
+No check exists yet: the smoke runs only measure background brightness.
+1. Add change-only Debug logs, numbers only, gated like the Task R diagnostics
+   (`CheckLogConfig(LogLevel::Debug, LogChannel::Render)`):
+   - CHAload/CHAswap/CHArelease/CHAcopy: slot, chara id, buffer, success, texture
+     id/size on load complete.
+   - Per chara slot, on change: shown flag, texture, alpha, priority/layer, bounds.
+2. On a real run (2ac130d4 or newer, 0.7 s/step, 600 steps, -ScreenshotEvery 25), report
+   labelled lines:
+   - chara_loads, chara_load_failures, distinct_chara_ids, frames_with_visible_chara (from the
+     change log)
+   - for 5 screenshots where a chara is logged visible: brightness of the centre column
+     (x 35–65%, y 10–70%) next to the background-only expectation, as screenshot:value
+3. If loads happen but nothing is visible (zero bounds, alpha 0, a wrong layer, or a missing
+   texture), fix it with an asset-free test.
+Files owned: src/character2d.*, src/vm/inst_graphics2d.cpp (CHA instructions), the src/game.cpp
+render diagnostics block, and tests/compat/test_sghd_chara*.py.
