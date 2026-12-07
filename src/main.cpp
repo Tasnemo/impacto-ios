@@ -29,16 +29,47 @@ static float TickDeltaTime() {
   return std::min(dt, 1.0f);
 }
 
+#ifndef EMSCRIPTEN
+// VSync is off (renderer/opengl/window.cpp), so without a cap the loop redraws
+// a mostly static visual-novel screen as fast as the hardware allows, keeping
+// CPU and GPU fully busy (round 16: the test laptop repeatedly hit critical
+// thermal events and slept). 60 fps is the original games' rate; all update
+// code is dt-based. Emscripten is paced by requestAnimationFrame instead.
+static constexpr uint64_t FrameCapFps = 60;
+
+static void WaitForNextFrame(uint64_t frameStart) {
+  const uint64_t freq = SDL_GetPerformanceFrequency();
+  const uint64_t elapsed = SDL_GetPerformanceCounter() - frameStart;
+  const uint64_t target = freq / FrameCapFps;
+  if (elapsed >= target) return;
+  const uint64_t remainingNs =
+      (uint64_t)((double)(target - elapsed) * 1e9 / (double)freq);
+  SDL_DelayPrecise(remainingNs);
+}
+#endif
+
 void GameLoop() {
+#ifndef EMSCRIPTEN
+  const uint64_t frameStart = SDL_GetPerformanceCounter();
+#endif
   float dt = TickDeltaTime();
   Game::Update(dt);
   Game::Render();
+#ifndef EMSCRIPTEN
+  WaitForNextFrame(frameStart);
+#endif
 }
 
 void LauncherLoop() {
+#ifndef EMSCRIPTEN
+  const uint64_t frameStart = SDL_GetPerformanceCounter();
+#endif
   float dt = TickDeltaTime();
   Game::LauncherUpdate(dt);
   Game::LauncherRender();
+#ifndef EMSCRIPTEN
+  WaitForNextFrame(frameStart);
+#endif
 }
 
 #ifdef EMSCRIPTEN
