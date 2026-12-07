@@ -509,3 +509,26 @@ two glyph bytes.
   (text.cpp ~116-151) tolerate it too.
 - Then do the real-data run (300 steps) after CI: report the error count (expect 0),
   messages_shown, and whether glyph counts of the affected pages change.
+
+## Task T (cxa, after R): play through to the end of SG00_01
+- Start from the merged R/S build.
+- Run silent real-data runs, chained, with more steps (-AdvanceSteps up to 2000 and
+  -ScreenshotEvery 50) until the log shows the next script after SG00_01, or a hang or stall.
+- For each stop, report as labelled numbers:
+  - messages_shown, last_script, hang/thermal fields, and new stub/error classes with counts
+  - the brightness of each screenshot
+- Fix engine bugs found on the way, one commit each, each with an asset-free test. Scripted
+  waits (choices, the phone trigger, movies) count as findings, not bugs: report the stub name
+  and its count.
+
+## Task U (cxb, after S): Encyclopedia and Phone stubs
+- Rounds 17/18 log STUB Encyclopedia(type 0) once, and STUB Phone types
+  0x4/0x5/0xf/0x11/0x13/0x1e.
+1. Read how other impacto games implement Phone/Encyclopedia (CHLCC, CCLCC, RNE) and what
+   SGHD's opcodes need. Implement the minimal non-blocking behaviour so the script's
+   expectations (return values, flags) are met: the TIPS unlock flag, and phone state work
+   that has no UI.
+2. Asset-free tests. Then a real-data run of 300 steps: report the stub counts (expect them
+   gone or reduced), messages_shown and hang_detected.
+3. Separately, a docs update in docs/threads for rounds 11–18. Facts and numbers only: the
+   thermal-sleep finding, the frame cap, the title menu, the bg reload fix, and the 0x14 token.
