@@ -3,6 +3,8 @@
 #include "../renderer.h"
 #include "../../log.h"
 
+#include <cstdlib>
+
 namespace Impacto::Metal {
 
 void MetalWindow::Init() {
@@ -13,14 +15,14 @@ void MetalWindow::Init() {
     ImpLog(LogLevel::Fatal, LogChannel::General,
            "Metal window creation failed: {:s}\n", SDL_GetError());
     Shutdown();
-    return;
+    std::exit(EXIT_FAILURE);
   }
   View = SDL_Metal_CreateView(SDLWindow);
   if (!View) {
     ImpLog(LogLevel::Fatal, LogChannel::General,
            "SDL Metal view creation failed: {:s}\n", SDL_GetError());
     Shutdown();
-    return;
+    std::exit(EXIT_FAILURE);
   }
   ActualGraphicsApi = GfxApi_Metal;
   UpdateDimensions();

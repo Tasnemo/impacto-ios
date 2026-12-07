@@ -31,10 +31,6 @@ option(IMPACTO_RENDERER_METAL "Build the native Metal renderer (iOS only)" OFF)
 if(IMPACTO_RENDERER_METAL AND NOT IMPACTO_IOS)
     message(FATAL_ERROR "IMPACTO_RENDERER_METAL is supported on iOS only")
 endif()
-if(IMPACTO_IOS)
-    set(IMPACTO_RENDERER_METAL ON CACHE BOOL "Build the native Metal renderer (iOS only)" FORCE)
-endif()
-
 if(IMPACTO_RENDERER_METAL)
     FetchContent_Declare(
         metal_cpp

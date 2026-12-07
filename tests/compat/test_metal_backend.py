@@ -12,7 +12,11 @@ class MetalBackendContract(unittest.TestCase):
     def test_option_and_ios_configuration(self):
         cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
         self.assertIn('option(IMPACTO_RENDERER_METAL', cmake)
-        self.assertIn('set(IMPACTO_RENDERER_METAL ON CACHE BOOL', cmake)
+        self.assertIn(
+            'option(IMPACTO_RENDERER_METAL "Build the native Metal renderer (iOS only)" OFF)',
+            cmake,
+        )
+        self.assertNotIn('set(IMPACTO_RENDERER_METAL ON CACHE BOOL', cmake)
         self.assertIn('GIT_TAG 9b4029d993648571595451f3b965c7c438fb7dc4', cmake)
 
     def test_all_renderer_virtuals_are_overridden(self):
