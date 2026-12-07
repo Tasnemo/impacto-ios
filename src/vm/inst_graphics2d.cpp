@@ -61,7 +61,7 @@ VmInstruction(InstLoadPic) {
       } else if (ScrWork[SW_BG1NO + ScrWorkBgStructSize * surfaceId] !=
                  fileId) {
         ScrWork[SW_BG1NO + ScrWorkBgStructSize * surfaceId] = fileId;
-        Backgrounds2D[surfaceId]->LoadAsync(fileId);
+        Backgrounds2D[surfaceId]->LoadBackgroundAsync(fileId);
         ResetInstruction;
         BlockThread;
       }
@@ -110,10 +110,14 @@ VmInstruction(InstBGload) {
   if (Backgrounds2D[bgBufId]->Status == LoadStatus::Loading) {
     ResetInstruction;
     BlockThread;
-  } else if (ScrWork[SW_BG1NO + ScrWorkBgStructSize * actualBufId] !=
-             backgroundId) {
+  } else if (Backgrounds2D[bgBufId]->LoadedBackgroundId != backgroundId) {
+    if (Profile::Vm::GameInstructionSet == InstructionSet::SGHD) {
+      ImpLog(LogLevel::Debug, LogChannel::Render,
+             "SGHD BG load request bank={} id={} surface={}\n", actualBufId,
+             backgroundId, bgBufId);
+    }
     ScrWork[SW_BG1NO + ScrWorkBgStructSize * actualBufId] = backgroundId;
-    Backgrounds2D[bgBufId]->LoadAsync(backgroundId);
+    Backgrounds2D[bgBufId]->LoadBackgroundAsync(backgroundId);
     ResetInstruction;
     BlockThread;
   }
@@ -271,9 +275,9 @@ VmInstruction(InstBGcopy) {
   if (Backgrounds2D[dstSurfId]->Status == LoadStatus::Loading) {
     ResetInstruction;
     BlockThread;
-  } else if (ScrWork[SW_BG1NO + ScrWorkBgStructSize * dstBufferId] != bgId) {
+  } else if (Backgrounds2D[dstSurfId]->LoadedBackgroundId != bgId) {
     ScrWork[SW_BG1NO + ScrWorkBgStructSize * dstBufferId] = bgId;
-    Backgrounds2D[dstSurfId]->LoadAsync(bgId);
+    Backgrounds2D[dstSurfId]->LoadBackgroundAsync(bgId);
     ResetInstruction;
     BlockThread;
   }

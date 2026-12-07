@@ -75,6 +75,13 @@ class Background2D : public Loadable<Background2D, bool, uint32_t> {
 
   void LoadSolidColor(uint32_t color, int width, int height);
 
+  // The script buffer and the physical surface are not one-to-one for SGHD.
+  // Keep the id owned by this surface so a reused surface cannot suppress a
+  // load merely because a logical buffer still names the same background.
+  bool LoadBackgroundAsync(uint32_t bgId);
+  int LoadedBackgroundId = -1;
+  int DebugSurfaceId = -1;
+
   struct BgTransformState {
    public:
     glm::vec2 Position{};
@@ -98,6 +105,7 @@ class Background2D : public Loadable<Background2D, bool, uint32_t> {
 
  protected:
   Texture BgTexture;
+  uint32_t RequestedBackgroundId = 0;
 
   bool LoadSync(uint32_t bgId);
   void UnloadSync();
