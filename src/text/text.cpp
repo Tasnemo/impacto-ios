@@ -55,6 +55,7 @@ int StringToken::Read(Vm::Sc3VmThread* ctx) {
     case STT_SetTopMargin:
     case STT_SetLeftMargin:
     case STT_GetHardcodedValue:
+    case STT_Present_0x14:
     case STT_UnlockTip: {
       Type = (StringTokenType)c;
       Val_Uint16 = (*ctx->GetIp() << 8) | *(ctx->GetIp() + 1);

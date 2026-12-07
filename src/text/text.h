@@ -46,6 +46,7 @@ enum StringTokenType : uint8_t {
   STT_SetTopMargin = 0x11,
   STT_SetLeftMargin = 0x12,
   STT_GetHardcodedValue = 0x13,
+  STT_Present_0x14 = 0x14,
   STT_EvaluateExpression = 0x15,
   STT_UnlockTip = 0x16,
   STT_Present_0x18 = 0x18,
