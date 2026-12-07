@@ -480,6 +480,74 @@ static void RenderMain() {
     }
   }
   UI::GameSpecific::RenderEarlyMain();
+
+  if (Profile::Vm::GameInstructionSet == Vm::InstructionSet::SGHD) {
+    // SGHD can make a valid texture invisible through a bank flag, priority,
+    // fade/mask state, or a later full-screen effect. Keep this compact and
+    // change-only so a long real-data run remains diagnosable.
+    static std::array<std::array<int, 12>, 8> lastBank{};
+    static bool haveBankState = false;
+    std::array<std::array<int, 12>, 8> bankState{};
+    for (int bank = 0; bank < std::ssize(Backgrounds); bank++) {
+      const int offset = ScrWorkBgStructSize * bank;
+      const int surface = ScrWork[SW_BG1SURF + bank];
+      const auto surfaceIt = Backgrounds2D.find(surface);
+      const int texture = surfaceIt != Backgrounds2D.end() &&
+                                  surfaceIt->second != nullptr
+                              ? static_cast<int>(surfaceIt->second->RenderSprite.Sheet.Texture)
+                              : 0;
+      bankState[bank] = {
+          GetFlag(SF_BG1DISP + bank) ? 1 : 0,
+          surface,
+          ScrWork[SW_BG1NO + offset],
+          ScrWork[SW_BG1PRI + offset],
+          ScrWork[SW_BG1PRI2 + offset],
+          ScrWork[SW_BG1FADETYPE + offset],
+          ScrWork[SW_BG1FADECT + offset],
+          ScrWork[SW_BG1MASKFADERANGE + offset],
+          ScrWork[SW_BG1MASKNO + offset],
+          ScrWork[SW_BG1DISPMODE + offset],
+          ScrWork[SW_BG1ALPHA + offset] +
+              ScrWork[SW_BG1ALPHA_OFS + ScrWorkBgOffsetStructSize * bank],
+          texture,
+      };
+      if (!haveBankState || bankState[bank] != lastBank[bank]) {
+        const auto& s = bankState[bank];
+        ImpLog(LogLevel::Debug, LogChannel::Render,
+               "SGHD fullscreen bank={} show={} surface={} id={} pri={} pri2={} mode={} fade={} range={} mask={} disp={} alpha={} texture={}\n",
+               bank, s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7],
+               s[8], s[9], s[10], s[11]);
+      }
+    }
+    lastBank = bankState;
+    haveBankState = true;
+
+    static std::array<int, 14> lastScreen{};
+    static bool haveScreenState = false;
+    const int maskOffset = 7;
+    const int mask0Alpha = ScrWork[SW_MASK1ALPHA_OFS] + ScrWork[SW_MASK1ALPHA];
+    const int mask1Alpha = ScrWork[SW_MASK1ALPHA_OFS + 1] +
+                           ScrWork[SW_MASK1ALPHA + maskOffset];
+    const std::array<int, 14> screenState = {
+        ScrWork[SW_RESTARTMASK], ScrWork[SW_MASK1PRI], mask0Alpha,
+        ScrWork[SW_MASK1COLOR], ScrWork[SW_MASK1PRI + maskOffset], mask1Alpha,
+        ScrWork[SW_MASK1COLOR + maskOffset], ScrWork[SW_FEATHERING_PRI],
+        ScrWork[SW_FEATHERING], ScrWork[SW_FEATHERING2_PRI],
+        ScrWork[SW_FEATHERING2], ScrWork[SW_MOSAIC_PRI], ScrWork[SW_MOSAIC],
+        GetFlag(SF_MASK_CAPTURE) ? ScrWork[SW_MASK_CAPTURE_PRI] : -1,
+    };
+    if (!haveScreenState || screenState != lastScreen) {
+      ImpLog(LogLevel::Debug, LogChannel::Render,
+             "SGHD fullscreen screen restartMask={} mask0Pri={} mask0Alpha={} mask0Color={} mask1Pri={} mask1Alpha={} mask1Color={} featherPri={} feather={} feather2Pri={} feather2={} mosaicPri={} mosaic={} captureMaskPri={}\n",
+             screenState[0], screenState[1], screenState[2], screenState[3],
+             screenState[4], screenState[5], screenState[6], screenState[7],
+             screenState[8], screenState[9], screenState[10], screenState[11],
+             screenState[12], screenState[13]);
+      lastScreen = screenState;
+      haveScreenState = true;
+    }
+  }
+
   for (uint32_t layer = 0; layer <= Profile::Game::LayerCount; layer++) {
     if (Profile::Vm::GameInstructionSet == Vm::InstructionSet::CC) {
       const int renderTarget = ScrWork[SW_RENDERTARGET + layer];
