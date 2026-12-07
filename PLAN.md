@@ -553,3 +553,22 @@ M0:
 Report: CI conclusion per job, and the count of virtuals implemented vs in renderer.h.
 Files owned: src/renderer/metal/**, CMakeLists.txt (Metal option block only),
 .github/workflows/desktop-ios.yml, vcpkg.json (if needed), tests/compat/test_metal_*.py.
+
+## Track 2 M1 (cxb): Metal shader pipeline in CI
+M0 is merged at e202ef76.
+1. At build time (iOS + IMPACTO_RENDERER_METAL=ON only), compile every Vulkan GLSL shader
+   (src/shaders/vulkan, 48 files) to SPIR-V with glslang (glslangValidator), then to MSL with
+   SPIRV-Cross (`--msl --msl-version 20400 --msl-ios`). Keep the descriptor -> [[buffer]] /
+   [[texture]] / [[sampler]] mapping deterministic, and emit a small generated header that
+   lists each stage's resource bindings for the M3/M4 backend code.
+2. Compile all MSL with `xcrun -sdk iphoneos metal` / `metallib` into one `impacto.metallib`
+   bundled in the app. Do the same for the simulator SDK in the simulator job.
+3. Pin the glslang and SPIRV-Cross versions (vcpkg or FetchContent with a hash). Nothing
+   changes when the option is OFF.
+4. At Metal device creation in the stub, load the metallib and log `MetalShaders
+   functions=<n>`. The CI simulator job asserts n == the expected stage count.
+5. Asset-free tests: tests/compat/test_metal_shaders.py, checking the shader count in the
+   source tree equals the count in the CMake list, and that the converter flags are present.
+Report labelled: shaders_found, msl_generated, metallib_functions, ci per job.
+Files owned: CMakeLists.txt (Metal block), cmake/metal_shaders.cmake (new),
+src/renderer/metal/**, .github/workflows/desktop-ios.yml, vcpkg.json, tests/compat/test_metal_*.py.
