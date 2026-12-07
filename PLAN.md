@@ -446,3 +446,47 @@ Find why the background is not drawn after id 36 is shown a second time, and fix
 3. Fix the confirmed cause. Keep the behaviour of other games.
 4. Add an asset-free test under tests/compat in the style of the existing ones.
 Do not put game text, images or file contents in code, tests, commits or logs.
+
+## Builder conventions (from round 18 on)
+The builder does its own real-data runs, log analysis and CI watching, and reports numbers only
+in its final message.
+- Smoke runs: `tools/sghd_windows_smoke.ps1 -EngineDir C:\impacto-testing\<dir> -Screenshots
+  -CloseAfter` with the default -Audio Capture (silent). Builds come from
+  `scratchpad\fetch_artifact.ps1 -Sha <sha> -Dest C:\impacto-testing\<dir>` after CI passes on
+  the pushed branch.
+- CI: poll `https://api.github.com/repos/Tasnemo/impacto-ios/actions/runs?head_sha=<sha>` every
+  60 s with `Authorization: Bearer $env:IMPACTO_GH_TOKEN` (user env var). Never print the
+  token.
+- Before blaming the engine for a hang, check System log Kernel-Power events 88/42 (thermal
+  sleep). The report fields system_sleep_events and thermal_events give these.
+- No game text, images or file contents in code, tests, commits, logs or the report.
+- Commit only when `python -m unittest discover -s tests/compat` passes.
+
+## Task R (cxa): black frame late in SG00_01
+Round 18 (build 85960ad7): screenshot upper-area brightness at steps 50/100/150/200/250/300 was
+114/162/162/162/126/5.9. The final frame was 5.9 too. 142 messages, no hang, 0 thermal events.
+- Task Q's logs show bg id 36 loaded on surfaces 0 and 1 (1920x1080) and drawn with real
+  textures, so the black is not the reload bug.
+- A 1x1 black colour background (id 0xFF000000) is also used.
+1. Add Debug logs, numbers only and logged on change, for the full-screen state that could
+   produce black: background colour/1x1 loads per bank, screen fade/mask (and their alpha),
+   full-screen effects, SW_* display flags for each bank, and bank priority/order.
+2. Push agent-a, wait for CI, fetch the build, and run 300–330 steps with -ScreenshotEvery 25.
+   Find the message index where the frame turns black and the state change at that moment.
+3. Decide whether it is scripted (a black fill or fade the original also shows) or a bug. If
+   it is a bug, fix it with an asset-free test, then rerun to confirm.
+4. Report: brightness per screenshot, the state numbers at the transition, and the verdict.
+Files owned: src/background2d.*, src/game.cpp render path, src/vm/inst_graphics2d.cpp, the
+mask/effects sources, and tests/compat/test_sghd_black_frame*.py.
+
+## Task S (cxb): unrecognized text token 0x14
+Round 17/18 log: "Encountered unrecognized token 0x14 in string", twice, around messages
+106–107 of SG00_01.
+1. Find what 0x14 means in the SC3 string format. Use impacto's own token tables for other
+   games and profiles, the existing parser in src/text/, and public SC3 documentation.
+   Don't use game text.
+2. Implement it in the text parser, for SGHD (and other games if it's shared), with an
+   asset-free test that uses synthetic byte strings.
+3. Push agent-b, wait for CI, then do a real-data run (300 steps) and report the count of
+   that error (expect 0) and messages_shown.
+Files owned: src/text/** and tests/compat/test_sghd_token_0x14.py.
