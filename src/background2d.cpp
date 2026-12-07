@@ -76,6 +76,9 @@ void Background2D::Init() {
 
 bool Background2D::LoadSync(uint32_t bgId) {
   bool error = false;
+  // Every load path (VM, save restore, character viewer) comes through here,
+  // so the id this surface will hold is recorded at the source.
+  LoadingBackgroundId = static_cast<int>(bgId);
 
   if (bgId & 0xFF000000) {
     BgTexture.Load1x1((bgId >> 16) & 0xFF, (bgId >> 8) & 0xFF, bgId & 0xFF,
@@ -139,13 +142,9 @@ bool Background2D::LoadSync(uint32_t bgId) {
   return !error;
 }
 
-bool Background2D::LoadBackgroundAsync(uint32_t bgId) {
-  RequestedBackgroundId = bgId;
-  return LoadAsync(bgId);
-}
-
 void Background2D::LoadSolidColor(uint32_t color, int width, int height) {
   BgTexture.LoadSolidColor(width, height, color);
+  LoadingBackgroundId = -1;  // not a bg archive image
   MainThreadOnLoad(true);
 }
 
@@ -227,7 +226,7 @@ void Background2D::MainThreadOnLoad(bool result) {
   Show = false;
 
   std::fill(Layers.begin(), Layers.end(), -1);
-  LoadedBackgroundId = result ? static_cast<int>(RequestedBackgroundId) : -1;
+  LoadedBackgroundId = result ? LoadingBackgroundId : -1;
 
   if (GameInstructionSet == Vm::InstructionSet::SGHD) {
     ImpLog(LogLevel::Debug, LogChannel::Render,

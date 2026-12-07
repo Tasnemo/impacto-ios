@@ -78,7 +78,7 @@ class Background2D : public Loadable<Background2D, bool, uint32_t> {
   // The script buffer and the physical surface are not one-to-one for SGHD.
   // Keep the id owned by this surface so a reused surface cannot suppress a
   // load merely because a logical buffer still names the same background.
-  bool LoadBackgroundAsync(uint32_t bgId);
+  // -1: nothing from the bg archive (unloaded, failed, or a solid color).
   int LoadedBackgroundId = -1;
   int DebugSurfaceId = -1;
 
@@ -105,7 +105,9 @@ class Background2D : public Loadable<Background2D, bool, uint32_t> {
 
  protected:
   Texture BgTexture;
-  uint32_t RequestedBackgroundId = 0;
+  // Set by LoadSync (loader thread) and read in MainThreadOnLoad, which the
+  // Loadable state machine runs only after LoadSync has finished.
+  int LoadingBackgroundId = -1;
 
   bool LoadSync(uint32_t bgId);
   void UnloadSync();

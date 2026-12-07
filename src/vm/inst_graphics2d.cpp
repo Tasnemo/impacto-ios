@@ -20,6 +20,22 @@ using namespace Impacto::Profile::ScriptVars;
 using namespace Impacto::Profile::Vm;
 using namespace Impacto::Effects;
 
+// Whether a background load into `surfaceId` for logical bank `bankId` is
+// needed. SGHD maps several logical banks onto reused physical surfaces, so
+// the bank's recorded id (ScrWork) can name an image the surface no longer
+// holds (round 17: a scene returning to an earlier background drew an empty
+// surface). There the surface's own loaded id decides, and the bank record
+// is brought in line when no load is needed. Other games keep the original
+// bank-based check.
+static bool BackgroundLoadNeeded(int surfaceId, int bankId, int bgId) {
+  int& bankRecord = ScrWork[SW_BG1NO + ScrWorkBgStructSize * bankId];
+  if (Profile::Vm::GameInstructionSet != InstructionSet::SGHD)
+    return bankRecord != bgId;
+  if (Backgrounds2D[surfaceId]->LoadedBackgroundId != bgId) return true;
+  bankRecord = bgId;
+  return false;
+}
+
 VmInstruction(InstCreateSurf) {
   StartInstruction;
   PopUint8(type);
@@ -58,10 +74,9 @@ VmInstruction(InstLoadPic) {
       if (Backgrounds2D[surfaceId]->Status == LoadStatus::Loading) {
         ResetInstruction;
         BlockThread;
-      } else if (ScrWork[SW_BG1NO + ScrWorkBgStructSize * surfaceId] !=
-                 fileId) {
+      } else if (BackgroundLoadNeeded(surfaceId, surfaceId, fileId)) {
         ScrWork[SW_BG1NO + ScrWorkBgStructSize * surfaceId] = fileId;
-        Backgrounds2D[surfaceId]->LoadBackgroundAsync(fileId);
+        Backgrounds2D[surfaceId]->LoadAsync(fileId);
         ResetInstruction;
         BlockThread;
       }
@@ -110,14 +125,14 @@ VmInstruction(InstBGload) {
   if (Backgrounds2D[bgBufId]->Status == LoadStatus::Loading) {
     ResetInstruction;
     BlockThread;
-  } else if (Backgrounds2D[bgBufId]->LoadedBackgroundId != backgroundId) {
+  } else if (BackgroundLoadNeeded(bgBufId, actualBufId, backgroundId)) {
     if (Profile::Vm::GameInstructionSet == InstructionSet::SGHD) {
       ImpLog(LogLevel::Debug, LogChannel::Render,
              "SGHD BG load request bank={} id={} surface={}\n", actualBufId,
              backgroundId, bgBufId);
     }
     ScrWork[SW_BG1NO + ScrWorkBgStructSize * actualBufId] = backgroundId;
-    Backgrounds2D[bgBufId]->LoadBackgroundAsync(backgroundId);
+    Backgrounds2D[bgBufId]->LoadAsync(backgroundId);
     ResetInstruction;
     BlockThread;
   }
@@ -275,9 +290,9 @@ VmInstruction(InstBGcopy) {
   if (Backgrounds2D[dstSurfId]->Status == LoadStatus::Loading) {
     ResetInstruction;
     BlockThread;
-  } else if (Backgrounds2D[dstSurfId]->LoadedBackgroundId != bgId) {
+  } else if (BackgroundLoadNeeded(dstSurfId, dstBufferId, bgId)) {
     ScrWork[SW_BG1NO + ScrWorkBgStructSize * dstBufferId] = bgId;
-    Backgrounds2D[dstSurfId]->LoadBackgroundAsync(bgId);
+    Backgrounds2D[dstSurfId]->LoadAsync(bgId);
     ResetInstruction;
     BlockThread;
   }
