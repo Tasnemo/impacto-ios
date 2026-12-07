@@ -74,7 +74,7 @@ function Start-ProgressMonitor([string]$path, [System.Diagnostics.Stopwatch]$tim
     counts = [pscustomobject]@{ loading = 0; dialogue = 0; vm = 0 }; last = $null
     lastProgressSeconds = $now; lastLogSeconds = $now; hangDetected = $false
     hangAfterSeconds = $null; windowHungAtHang = $null; lastLogLineAgeSeconds = $null
-    lastLoopSeconds = $null; maxLoopGapSeconds = 0.0 }
+    maxLoopGapSeconds = 0.0 }
   $monitor.last = Get-ProgressSnapshot $monitor
   $monitor
 }
@@ -86,14 +86,6 @@ function Wait-WithHangDetection($monitor, [System.Diagnostics.Stopwatch]$timer,
                                  [double]$seconds, [double]$hangSeconds) {
   $deadline = $timer.Elapsed.TotalSeconds + $seconds
   while ($timer.Elapsed.TotalSeconds -lt $deadline) {
-    # This loop sleeps <= 250 ms. A much longer gap means this tool itself was
-    # stalled, i.e. the whole machine stalled (e.g. memory pressure), not the game.
-    $loopNow = $timer.Elapsed.TotalSeconds
-    if ($null -ne $monitor.lastLoopSeconds) {
-      $gap = $loopNow - $monitor.lastLoopSeconds
-      if ($gap -gt $monitor.maxLoopGapSeconds) { $monitor.maxLoopGapSeconds = [math]::Round($gap, 3) }
-    }
-    $monitor.lastLoopSeconds = $loopNow
     $current = Get-ProgressSnapshot $monitor
     if (($current.loading -gt $monitor.last.loading) -or
         ($current.dialogue -gt $monitor.last.dialogue) -or
@@ -111,7 +103,14 @@ function Wait-WithHangDetection($monitor, [System.Diagnostics.Stopwatch]$timer,
       return $false
     }
     $remaining = [math]::Max(1, [int][math]::Min(250, ($deadline - $now) * 1000))
+    # Times only the sleep (not the log read): a <= 250 ms sleep that takes
+    # seconds means this tool's own thread was not scheduled. Together with a
+    # silent game log it points at a process/system-wide stall (e.g. memory
+    # pressure); it does not prove it on its own.
+    $sleepStart = $timer.Elapsed.TotalSeconds
     Start-Sleep -Milliseconds $remaining
+    $overrun = ($timer.Elapsed.TotalSeconds - $sleepStart) - ($remaining / 1000.0)
+    if ($overrun -gt $monitor.maxLoopGapSeconds) { $monitor.maxLoopGapSeconds = [math]::Round($overrun, 3) }
   }
   return !$monitor.hangDetected
 }

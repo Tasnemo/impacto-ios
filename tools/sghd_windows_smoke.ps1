@@ -425,7 +425,7 @@ try {
     "window_hung_at_hang" = $monitor.windowHungAtHang
     "last_log_line_age_seconds" = $monitor.lastLogLineAgeSeconds
     "skipped_screenshots" = $script:SkippedScreenshots
-    # > ~1 s: the tool itself stalled, so the machine stalled (not only the game)
+    # > ~1 s: the tool's own sleep overran, so the stall reached beyond the game
     "tool_max_loop_gap_seconds" = $monitor.maxLoopGapSeconds
     "advance_steps_done" = $stepsDone
     "audio_mode" = $Audio

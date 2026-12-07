@@ -31,20 +31,19 @@ void Run() {
   uint64_t lastTick = TickCounter.load();
   int64_t stalledSince = NowMs();
   int reportedPhase = -1;
-  int64_t lastWake = NowMs();
   while (Running.load()) {
+    const int64_t sleepStart = NowMs();
     std::this_thread::sleep_for(std::chrono::milliseconds(250));
     const int64_t now = NowMs();
-    // A 250 ms sleep that took seconds means this thread was stalled too:
-    // the whole process or machine stopped (e.g. memory pressure / paging),
-    // not just the game's main loop.
-    if (now - lastWake > 3000) {
+    // Times only the sleep: a 250 ms sleep that took seconds means this
+    // thread was not scheduled either, so the stall was not confined to the
+    // main loop (evidence of a process/system stall, not proof on its own).
+    if (now - sleepStart > 3000) {
       ImpLog(LogLevel::Warning, LogChannel::General,
-             "Watchdog: own thread stalled seconds={} (process/system stall, "
-             "not only the main loop)\n",
-             (now - lastWake) / 1000);
+             "Watchdog: own thread delayed seconds={} (stall not confined to "
+             "the main loop)\n",
+             (now - sleepStart) / 1000);
     }
-    lastWake = now;
     const uint64_t tick = TickCounter.load();
     if (tick != lastTick) {
       lastTick = tick;
