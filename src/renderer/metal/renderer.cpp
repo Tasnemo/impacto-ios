@@ -3,6 +3,8 @@
 
 #include "renderer.h"
 
+#include "impacto_metal_shader_bindings.h"
+
 #include "../../log.h"
 
 #include <algorithm>
@@ -16,6 +18,20 @@ void Renderer::Init() {
   Window = MetalWindowInstance;
   MetalWindowInstance->Init();
   Device = NS::TransferPtr(MTL::CreateSystemDefaultDevice());
+  NS::Error* ShaderError = nullptr;
+  auto* ShaderName = NS::String::string("impacto", NS::UTF8StringEncoding);
+  auto* ShaderExtension = NS::String::string("metallib", NS::UTF8StringEncoding);
+  auto* ShaderPath = NS::Bundle::mainBundle()->pathForResource(ShaderName, ShaderExtension);
+  ShaderLibrary = NS::TransferPtr(Device && ShaderPath
+                                      ? Device->newLibrary(ShaderPath, &ShaderError)
+                                      : nullptr);
+  if (ShaderLibrary) {
+    ImpLog(LogLevel::Info, LogChannel::Render, "MetalShaders functions={}\n",
+           ShaderLibrary->functionNames()->count());
+  } else {
+    ImpLog(LogLevel::Error, LogChannel::Render,
+           "MetalShaders functions=0 load_failed\n");
+  }
   IsInit = true;
   ImpLog(LogLevel::Info, LogChannel::Render,
          "Metal stub backend initialized device={}\n", Device.get() != nullptr);
@@ -31,6 +47,7 @@ void Renderer::Shutdown() {
     MetalWindowInstance = nullptr;
   }
   Window = nullptr;
+  ShaderLibrary.reset();
   Device.reset();
   IsInit = false;
 }

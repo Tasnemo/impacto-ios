@@ -20,7 +20,9 @@
     "boost-circular-buffer",
     "toml11",
     "freetype",
-    "harfbuzz"
+    "harfbuzz",
+    { "name": "glslang", "host": true },
+    { "name": "spirv-cross", "host": true }
   ],
   "overrides": [
     {

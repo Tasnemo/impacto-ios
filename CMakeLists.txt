@@ -1001,6 +1001,7 @@ if (NOT DEFINED IMPACTO_DISABLE_OPENGL)
 endif ()
 
 if(IMPACTO_RENDERER_METAL)
+    include(${CMAKE_SOURCE_DIR}/cmake/metal_shaders.cmake)
     list(APPEND Impacto_Src
         src/renderer/metal/window.cpp
         src/renderer/metal/renderer.cpp
@@ -1569,6 +1570,10 @@ target_include_directories(impacto PRIVATE ${PROJECT_BINARY_DIR}/include)
 if(IMPACTO_RENDERER_METAL)
     target_compile_definitions(impacto PRIVATE IMPACTO_RENDERER_METAL=1)
     target_include_directories(impacto PRIVATE ${metal_cpp_SOURCE_DIR})
+    target_include_directories(impacto PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/metal-shaders)
+    target_compile_definitions(impacto PRIVATE IMPACTO_METAL_SHADER_COUNT=${IMPACTO_METAL_SHADER_COUNT})
+    target_sources(impacto PRIVATE ${IMPACTO_METAL_BINDING_HEADER})
+    add_dependencies(impacto impacto_metal_shaders)
     target_link_libraries(impacto PRIVATE Metal QuartzCore Foundation)
 endif()
 
@@ -1615,6 +1620,9 @@ elseif (WIN32)
     x_vcpkg_install_local_dependencies(TARGETS impacto DESTINATION .)
 elseif(IMPACTO_IOS)
     install(TARGETS impacto BUNDLE DESTINATION .)
+    if(IMPACTO_RENDERER_METAL)
+        install(FILES "${IMPACTO_METALLIB}" DESTINATION "Impacto.app")
+    endif()
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders"
         DESTINATION "Impacto.app"
     )

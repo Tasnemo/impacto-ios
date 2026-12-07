@@ -74,6 +74,7 @@ class Renderer final : public BaseRenderer {
  private:
   MetalWindow* MetalWindowInstance = nullptr;
   NS::SharedPtr<MTL::Device> Device;
+  NS::SharedPtr<MTL::Library> ShaderLibrary;
   NS::SharedPtr<NS::AutoreleasePool> FramePool;
   uint32_t NextTexture = 1;
 };

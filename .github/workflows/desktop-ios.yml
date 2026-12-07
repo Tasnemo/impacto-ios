@@ -203,7 +203,7 @@ jobs:
           key: ios-sim-${{ env.VCPKG_COMMIT }}-${{ hashFiles('ios/vcpkg.json', 'triplets/arm64-ios-simulator.cmake') }}
           restore-keys: ios-sim-${{ env.VCPKG_COMMIT }}-
       - name: Configure simulator build
-        run: cmake --preset ci-release-ios-sim 2>&1 | tee ci-build-sim/logs/configure.log
+        run: cmake --preset ci-release-ios-sim -DIMPACTO_RENDERER_METAL=ON 2>&1 | tee ci-build-sim/logs/configure.log
       - name: Build and install simulator app
         run: cmake --build --preset ci-release-ios-sim 2>&1 | tee ci-build-sim/logs/build.log
       # same as the device job: annotations are readable without admin rights
@@ -278,6 +278,8 @@ jobs:
             CRASH=$(ls "$OUT"/*.ips "$OUT"/*.crash 2>/dev/null | head -n 1)
             fail "no IOS_SYNTHETIC_SCENE_SUCCESS. crash_report=${CRASH:-none}. tail: ${TAIL:-<empty>}"
           fi
+          grep -q "MetalShaders functions=24" "$OUT/Impacto_Log.txt" "$OUT/app-stdout.txt" "$OUT/app-stderr.txt" 2>/dev/null \
+            || fail "expected MetalShaders functions=24"
           grep -h "IOS_SYNTHETIC_SCENE" "$OUT/Impacto_Log.txt" "$OUT/app-stdout.txt" "$OUT/app-stderr.txt" 2>/dev/null \
             | head -n 3 | while read -r l; do echo "::notice title=synthetic scene::$l"; done
       - uses: actions/upload-artifact@v7
