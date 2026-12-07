@@ -421,3 +421,28 @@ Leads to verify, and fix what is confirmed:
      sheet: create a new one instead.
    - Fix the dead regenerate check by comparing the old dims first.
    - Mind other games (CHLCC/CCLCC call `CaptureScreencap` too); keep their behaviour.
+
+## Task Q (cxb): SGHD background not drawn when a scene returns to an earlier background
+
+Facts from round 17 (build d7914f8c, Windows, real data, numbers only):
+- Shared BG bank sampler (`SGHD BG bank sample`, Render channel) shows W4507(id) sequence:
+  59 -> 36 (msg 28) -> 35 (msg 47) -> 52 (msg 96) -> 36 again (msg 130). mode=0, alpha=256,
+  F2400(show)=true, W3400(surface)=1 throughout.
+- Screenshots: step 100 and step 200 (ids 35/52) render the background correctly. Step 300 and
+  the final capture (id 36, second time) are black above the text box: mean brightness 5.9
+  versus 114.6 for bg.mpk entry 36 itself (decoded locally; it is a normal 1920x1080 RGBA PNG).
+- No error, no "Unknown background" event near msg 130. Only one mode-720 fallback, at the
+  title. The text box and name plate still draw.
+
+Find why the background is not drawn after id 36 is shown a second time, and fix it:
+1. Trace the SGHD background load and draw path for the shared bank (W4507/W3400): how a
+   load request picks the target surface/buffer, any "already loaded" or same-id short-circuit,
+   async load completion, and which buffer the renderer draws.
+   - Suspects: a cache keyed by id that skips reloading while the buffer was reused or freed
+     by 35/52; surface 1 loaded while buffer 0 is drawn; a loaded flag never set on a re-load.
+2. Add a Debug log, numbers only, logged on change: bg load request (bank, id, target
+   buffer), load completion (buffer, texture id, size, success), and the buffer and texture id
+   the renderer draws for the shared bank.
+3. Fix the confirmed cause. Keep the behaviour of other games.
+4. Add an asset-free test under tests/compat in the style of the existing ones.
+Do not put game text, images or file contents in code, tests, commits or logs.
